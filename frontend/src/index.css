@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #081522;
+  --color-mist: #c3e5fa;
+}
+
+@custom-variant short (@media (max-height: 540px));
+@custom-variant compact { @media (max-width: 760px), (max-height: 500px) { @slot; } }
+
+@layer base {
+  body {
+    @apply text-ink;
+    font-family: Arial, Helvetica, sans-serif;
+  }
+}
+
+@layer components {
+  .clouds {
+    @apply absolute max-w-none w-[max(88vw,100vh)] opacity-78;
+    mask-image: linear-gradient(black 50%, transparent 96%);
+  }
+  .cloud-bank img {
+    @apply absolute max-w-none w-[max(95vw,125svh)] -translate-x-1/2 blur-[2px];
+    mask-image: linear-gradient(black 40%, transparent 85%);
+  }
+  .tower {
+    @apply portrait:translate-y-[95px];
+  }
+}
