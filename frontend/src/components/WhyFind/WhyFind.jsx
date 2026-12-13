@@ -1,4 +1,4 @@
-﻿const message = 'Your life’s changing. Don’t just find a place — find what’s next. Whether you’re moving closer to family or making room for more, our agents help you find a home that fits.'
+﻿const message = "Your life's changing. Don't just find a place — find what's next. Whether you're moving closer to family or making room for more, our agents help you find a home that fits."
 const words = message.split(' ')
 
 export default function WhyFind() {
