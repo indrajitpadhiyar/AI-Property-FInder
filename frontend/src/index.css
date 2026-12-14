@@ -1,8 +1,7 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 @theme {
   --color-ink: #081522;
-  --color-mist: #c3e5fa;
 }
 
 @custom-variant short (@media (max-height: 540px));

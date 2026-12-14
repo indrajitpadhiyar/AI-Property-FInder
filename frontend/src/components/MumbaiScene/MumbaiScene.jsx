@@ -29,7 +29,7 @@ export default function MumbaiScene() {
   }, [])
 
   return (
-    <figure className="bg-[#b9def7] px-[9%] pb-[10svh] compact:px-[7%] motion-reduce:bg-mist">
+    <figure className="bg-white px-[9%] pb-[10svh] compact:px-[7%]">
       <div ref={frame} className="relative mx-auto max-w-[149svh] overflow-hidden rounded-[20px] [--edge:125%]">
         <img
           src={mumbai}
@@ -41,7 +41,7 @@ export default function MumbaiScene() {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 h-1/4 bg-white/90 backdrop-blur-md motion-reduce:hidden"
+          className="pointer-events-none absolute inset-x-0 h-1/4 bg-white backdrop-blur-md motion-reduce:hidden"
           style={{
             top: 'calc(var(--edge) - 25%)',
             maskImage: 'linear-gradient(transparent, black 62%, transparent)',

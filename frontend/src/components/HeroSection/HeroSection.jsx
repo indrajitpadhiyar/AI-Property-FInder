@@ -111,7 +111,7 @@ function HeroSection() {
             </text>
           </g>
         </svg>
-        <div className="cloud-bank pointer-events-none absolute inset-x-0 top-full z-4 h-full bg-[linear-gradient(transparent,#c3e5fa_29%,#b9def7)] after:absolute after:inset-x-0 after:top-[-15%] after:bottom-0 after:bg-[linear-gradient(transparent,#c3e5fa_37%,#b9def7)] motion-reduce:hidden" aria-hidden="true">
+        <div className="cloud-bank pointer-events-none absolute inset-x-0 top-full z-4 h-full bg-[linear-gradient(transparent,white_29%)] after:absolute after:inset-x-0 after:top-[-15%] after:bottom-0 after:bg-[linear-gradient(transparent,white_37%)] motion-reduce:hidden" aria-hidden="true">
           <img className="left-[12%] top-[-9%] -scale-x-100" src={clouds} alt="" />
           <img className="left-1/2 top-[-13%]" src={clouds} alt="" />
           <img className="left-[90%] top-[-7%]" src={clouds} alt="" />

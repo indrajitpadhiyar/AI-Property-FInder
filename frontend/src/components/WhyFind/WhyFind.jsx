@@ -4,7 +4,7 @@ const words = message.split(' ')
 export default function WhyFind() {
   return (
     <section
-      className="why-find absolute inset-x-[9%] bottom-[10%] z-5 grid grid-cols-2 items-start font-semibold compact:inset-x-[7%] compact:bottom-[8%] compact:grid-cols-1 compact:gap-4 motion-reduce:static motion-reduce:bg-mist motion-reduce:px-[9%] motion-reduce:py-[12vh]"
+      className="why-find absolute inset-x-[9%] bottom-[10%] z-5 grid grid-cols-2 items-start font-semibold compact:inset-x-[7%] compact:bottom-[8%] compact:grid-cols-1 compact:gap-4 motion-reduce:static motion-reduce:bg-white motion-reduce:px-[9%] motion-reduce:py-[12vh]"
       aria-labelledby="why-title"
     >
       <h2 id="why-title" className="mt-[.35em] text-[clamp(14px,1.15vw,20px)]">Why FIND</h2>
