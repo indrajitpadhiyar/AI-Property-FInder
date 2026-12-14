@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import gsap from 'gsap'
-import city from '../../assets/videos/From Klickpin.com- Need fresh inspiration Copy these cozy weekly reset ideas that turn ordinary ideas into scroll-stopping inspiration with practi.mp4'
+import city from '../assets/videos/From Klickpin.com- Need fresh inspiration Copy these cozy weekly reset ideas that turn ordinary ideas into scroll-stopping inspiration with practi.mp4'
 
 // Each chevron shares the same view of the city.
 function chevron(index, width) {

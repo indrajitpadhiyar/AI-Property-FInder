@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import LocomotiveScroll from 'locomotive-scroll'
 import 'locomotive-scroll/locomotive-scroll.css'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import Home from './pages/Home/Home'
+import Home from './pages/Home'
 
 export default function App() {
   useEffect(() => {

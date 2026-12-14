@@ -1,8 +1,8 @@
 import './Support.css'
 import { useRef, useState } from 'react'
-import mortgage from '../../assets/323780.jpg'
-import management from '../../assets/1643389.jpg'
-import construction from '../../assets/8961065.jpg'
+import mortgage from '../assets/323780.jpg'
+import management from '../assets/1643389.jpg'
+import construction from '../assets/8961065.jpg'
 
 const options = [
   {

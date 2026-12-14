@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import clouds from '../../assets/images/HeroSectionAssets/Fluffy Panoramic Cumulus Cloud Cutout.png'
-import building from '../../assets/images/HeroSectionAssets/Modern Glass-Fronted High-Rise Cutout.png'
-import WhyFind from '../WhyFind/WhyFind'
+import clouds from '../assets/images/HeroSectionAssets/Fluffy Panoramic Cumulus Cloud Cutout.png'
+import building from '../assets/images/HeroSectionAssets/Modern Glass-Fronted High-Rise Cutout.png'
+import WhyFind from './WhyFind'
 
 
 gsap.registerPlugin(ScrollTrigger)
