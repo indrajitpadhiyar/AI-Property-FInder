@@ -50,7 +50,6 @@ function HeroSection() {
         .to('.exterior', { opacity: 0, duration: 0.17 }, 0.57)
         .to('.wordmark-outline', { opacity: 0, duration: 0.16 }, 0.68)
         .to('.clouds', { yPercent: -24, duration: 1 }, 0)
-        .to('header', { autoAlpha: 0, duration: 0.18 }, 0.74)
         // Hold the filled letters still while the foreground clouds rise.
         .to('.cloud-bank', { yPercent: -100, duration: 0.54 }, 1.06)
         .fromTo('.cloud-bank img', { xPercent: -5 }, { xPercent: 0, duration: 0.54 }, 1.06)
@@ -70,10 +69,6 @@ function HeroSection() {
       <section className="sticky top-0 h-dvh overflow-hidden bg-[radial-gradient(ellipse_at_5%_105%,#ffd8b9,transparent_50%),linear-gradient(165deg,#35b9fa,#91d3ff_52%,#f2f7ff)] motion-reduce:relative motion-reduce:h-auto motion-reduce:pt-[100dvh]" aria-label="FIND Property">
         <img className="clouds right-[54%] top-[28%]" src={clouds} alt="" />
         <img className="clouds left-[55%] top-[39%] -scale-x-100" src={clouds} alt="" />
-        <header className="relative z-3 flex items-center justify-between px-[6vw] py-[3vh] text-sm font-bold motion-reduce:absolute motion-reduce:inset-x-0 motion-reduce:top-0">
-          <a className="text-[25px] font-[1000] tracking-[-2px] [-webkit-text-stroke:1px]" href="#home">FIND</a>
-          <span>{subtitle}</span>
-        </header>
         <div className="intro absolute inset-x-[4%] top-1/4 z-1 text-center portrait:top-[20%] short:top-[20%] motion-reduce:top-[22dvh]">
           <motion.div
             initial={reduced ? false : { opacity: 0, y: 22 }}

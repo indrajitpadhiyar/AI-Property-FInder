@@ -8,6 +8,9 @@
 @custom-variant compact { @media (max-width: 760px), (max-height: 500px) { @slot; } }
 
 @layer base {
+  :is(#services, #support, #resources) {
+    scroll-margin-top: 5.5rem;
+  }
   body {
     @apply text-ink;
     font-family: Arial, Helvetica, sans-serif;
@@ -15,6 +18,24 @@
 }
 
 @layer components {
+  .resources-grid {
+    @apply grid grid-cols-1 gap-6 md:grid-cols-[43%_52%] md:gap-[5%];
+  }
+  .resources-pill {
+    @apply mt-7 cursor-pointer rounded-full bg-ink px-[22px] py-3 text-sm leading-normal text-white hover:bg-[#244861] motion-safe:transition-colors motion-safe:duration-300;
+  }
+  .resources-title {
+    @apply text-balance leading-none tracking-[-0.055em];
+  }
+  .resources-grid {
+    @apply grid grid-cols-1 gap-6 md:grid-cols-[43%_52%] md:gap-[5%];
+  }
+  .resources-pill {
+    @apply mt-7 cursor-pointer rounded-full bg-ink px-[22px] py-3 text-sm leading-normal text-white hover:bg-[#244861] motion-safe:transition-colors motion-safe:duration-300;
+  }
+  .resources-title {
+    @apply text-balance leading-none tracking-[-0.055em];
+  }
   .clouds {
     @apply absolute max-w-none w-[max(88vw,100vh)] opacity-78;
     mask-image: linear-gradient(black 50%, transparent 96%);
