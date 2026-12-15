@@ -18,6 +18,12 @@
 }
 
 @layer components {
+  .support-stack {
+    @apply flex flex-col items-start justify-between;
+  }
+  .support-pill {
+    @apply cursor-pointer rounded-full px-[22px] py-2.5 text-[14px] transition-colors duration-300 ease-[ease];
+  }
   .resources-pill {
     @apply mt-7 cursor-pointer rounded-full bg-ink px-[22px] py-3 text-sm leading-normal text-white hover:bg-[#244861] motion-safe:transition-colors motion-safe:duration-300;
   }
