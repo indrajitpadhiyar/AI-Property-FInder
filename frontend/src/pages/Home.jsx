@@ -6,9 +6,9 @@ import Services from '../components/Services'
 import Support from '../components/Support'
 import Resources from '../components/Resources'
 
-export default function Home() {
+export default function Home({ session, onLoginClick, onLogout }) {
   return (
-    <MainLayout>
+    <MainLayout session={session} onLoginClick={onLoginClick} onLogout={onLogout}>
       <HeroSection />
       <MumbaiScene />
       <NextMove />
