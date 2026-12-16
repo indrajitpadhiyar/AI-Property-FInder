@@ -3,132 +3,144 @@ import { motion, useReducedMotion } from 'motion/react'
 import clouds from '../assets/images/HeroSectionAssets/Fluffy Panoramic Cumulus Cloud Cutout.png'
 import landhubLogo from '../assets/images/HeroSectionAssets/Screenshot 2026-12-14 133528.png'
 
-/**
- * Sky-and-clouds frosted glass login page matching the website's HeroSection theme.
- */
+
 export default function Login({ onSuccess, onBack }) {
   const reduced = useReducedMotion()
   const [showPassword, setShowPassword] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
+  const [registering, setRegistering] = useState(false)
+  const [created, setCreated] = useState(false)
+
+  function switchMode(signup) {
+    setRegistering(signup)
+    setShowPassword(false)
+    setError('')
+    setCreated(false)
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     const form = event.currentTarget
+    if (pending) return
+    setCreated(false)
     setPending(true)
     setError('')
     try {
-      const response = await fetch('/api/auth/login', {
+      const response = await fetch(registering ? '/api/auth/register' : '/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.fromEntries(new FormData(form))),
       })
       const result = await response.json()
-      if (!response.ok || !result.token || !result.user) {
-        setError(result.message || 'Unable to log in. Please try again.')
+      if (!response.ok || !result.user || (!registering && !result.token)) {
+        setError(result.message || 'Unable to continue. Please try again.')
+        return
+      }
+      if (registering) {
+        form.elements.namedItem('password').value = ''
+        switchMode(false)
+        setCreated(true)
         return
       }
       form.reset()
       onSuccess(result)
     } catch {
-      setError('Login is unavailable. Please try again later.')
+      setError('Account service is unavailable. Please try again later.')
     } finally {
       setPending(false)
     }
   }
 
   return (
-    <div className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_5%_105%,#ffd8b9,transparent_50%),linear-gradient(165deg,#35b9fa,#91d3ff_52%,#f2f7ff)] px-4 py-16 text-ink">
-      {/* Soft clouds & subtle orbital rings behind the card */}
-      <img
-        src={clouds}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-16 -left-24 w-[min(90vw,920px)] max-w-none opacity-85"
-      />
-      <img
-        src={clouds}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -bottom-12 w-[min(90vw,920px)] max-w-none -scale-x-100 opacity-80"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 size-[min(92vw,760px)] -translate-1/2 rounded-full border border-white/40"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 size-[min(120vw,1060px)] -translate-1/2 rounded-full border border-white/25"
-      />
+    <div className="relative isolate flex min-h-dvh w-full items-center justify-center bg-linear-to-b from-[#8bcef1] via-[#e3f2fa] to-[#f8fafc] px-4 py-20 text-ink">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <img src={clouds} alt="" className="absolute -left-[21%] -bottom-[10%] h-[61%] w-[85%] object-cover opacity-80" />
+        <img src={clouds} alt="" className="absolute -right-[12%] -bottom-[8%] h-[46%] w-[75%] -scale-x-100 object-cover opacity-75" />
+        <div className="absolute inset-0 bg-linear-to-t from-white via-white/10 to-transparent" />
+        <div className="absolute top-[36%] left-1/2 w-[max(95vw,90svh)] -translate-x-1/2 aspect-square">
+          {[0, 1, 2].map(i => (
+          <div key={i} style={{ width: (100 - i * 17) + '%', top: i * 8.5 + '%' }}
+            className="absolute left-1/2 aspect-square -translate-x-1/2 rounded-full border border-white/60" />
+          ))}
+        </div>
+      </div>
 
-      {/* Top-left brand / back button */}
       <button
         type="button"
         onClick={onBack}
         aria-label="Back to home"
-        className="fixed top-5 left-6 z-20 inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-white/65 bg-white/60 px-4 py-2 text-sm font-medium text-ink shadow-sm backdrop-blur-xl transition hover:bg-white/85"
+        className="absolute top-5 left-5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-400/30 bg-white/35 px-4 py-2 text-sm shadow-[inset_0_1px_5px_#ffffff66] backdrop-blur-md transition hover:bg-white/20"
       >
         <span aria-hidden="true">←</span>
-        <img src={landhubLogo} alt="LANDHUB" className="h-5 w-auto" />
+        Home
       </button>
 
       {/* Frosted glass sign-in card */}
       <motion.div
+        layout={reduced ? false : "size"}
         initial={reduced ? false : { opacity: 0, y: 18, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 w-full max-w-[410px] rounded-[28px] border border-white/80 bg-linear-to-b from-[#dcf2ff]/88 via-white/94 to-white/96 p-7 shadow-[0_24px_60px_rgba(8,21,34,0.14)] backdrop-blur-2xl sm:p-8"
+        className="relative z-10 w-full max-w-[450px] rounded-[34px] border border-slate-400/30 bg-linear-to-br from-cyan-100/45 via-white/70 to-white/60 p-6 shadow-[inset_0_2px_5px_#ffffff80,inset_0_-2px_6px_#ffffff45,inset_0_0_18px_#ffffff38,0_10px_35px_#23669024] backdrop-blur-[9px] backdrop-saturate-125 sm:p-8"
       >
-        {/* Top icon badge */}
-        <div className="mx-auto mb-5 flex size-12 items-center justify-center rounded-2xl border border-white/90 bg-white/85 shadow-[0_6px_18px_rgba(8,21,34,0.08)]">
-          <svg viewBox="0 0 24 24" className="size-5 stroke-ink" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-            <polyline points="10 17 15 12 10 7" />
-            <line x1="15" y1="12" x2="3" y2="12" />
-          </svg>
-        </div>
+        <img src={landhubLogo} alt="LANDHUB" className="mx-auto mb-4 h-20 w-40 object-contain drop-shadow-sm" />
 
         <h1 className="text-center text-2xl font-bold tracking-tight text-ink">
-          Sign in with email
+          {registering ? 'Create your account' : 'Sign in with email'}
         </h1>
-        <p className="mx-auto mt-2 max-w-[29ch] text-center text-sm leading-relaxed text-ink/65">
-          Access saved properties, guided tours, and your Landhub account.
+        <p className="mx-auto mt-2 max-w-[29ch] text-center text-sm leading-relaxed text-ink/75">
+          {registering ? 'Join LandHub to save properties and plan tours.' : 'Access saved properties, guided tours, and your LandHub account.'}
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 grid gap-3">
+        <form onSubmit={handleSubmit} className="mt-6 grid grid-cols-1 gap-3">
+          {created && <p role="status" className="text-center text-sm text-emerald-900">Account created. Sign in to continue.</p>}
+          {registering && (
+            <motion.input
+              initial={reduced ? false : { opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              name="username" placeholder="Username" aria-label="Username"
+              autoComplete="username" required maxLength={64}
+              className="w-full rounded-xl ring-1 ring-white/25 bg-slate-400/15 px-3.5 py-3 text-sm placeholder:text-ink/75 focus:bg-white/15 focus:ring-1 focus:ring-sky-600/50 focus:outline-none"
+            />
+          )}
           {/* Email field */}
-          <label className="relative flex items-center rounded-xl bg-ink/[0.045] px-3.5 py-3 ring-1 ring-transparent transition focus-within:bg-white focus-within:ring-ink/20">
-            <svg viewBox="0 0 24 24" className="mr-2.5 size-4 shrink-0 fill-ink/45" aria-hidden="true">
+          <label className="relative flex items-center rounded-xl bg-slate-400/15 px-3.5 py-3 ring-1 ring-white/25 transition focus-within:bg-white/15 focus-within:ring-sky-600/50">
+            <svg viewBox="0 0 24 24" className="mr-2.5 size-4 shrink-0 fill-ink/55" aria-hidden="true">
               <path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 4-8 5-8-5V6l8 5 8-5v2Z" />
             </svg>
             <input
               type="email"
               name="email"
-              placeholder="Email"
-              autoComplete="username"
+              placeholder="Email" aria-label="Email" maxLength={254}
+              autoComplete={registering ? 'email' : 'username'}
               required
-              className="w-full bg-transparent text-sm text-ink placeholder:text-ink/45 focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink/75 focus:outline-none"
             />
           </label>
 
           {/* Password field */}
-          <label className="relative flex items-center rounded-xl bg-ink/[0.045] px-3.5 py-3 ring-1 ring-transparent transition focus-within:bg-white focus-within:ring-ink/20">
-            <svg viewBox="0 0 24 24" className="mr-2.5 size-4 shrink-0 fill-ink/45" aria-hidden="true">
+          <label className="relative flex items-center rounded-xl bg-slate-400/15 px-3.5 py-3 ring-1 ring-white/25 transition focus-within:bg-white/15 focus-within:ring-sky-600/50">
+            <svg viewBox="0 0 24 24" className="mr-2.5 size-4 shrink-0 fill-ink/55" aria-hidden="true">
               <path d="M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-3a2 2 0 1 1 4 0v3h-4V7Z" />
             </svg>
             <input
               type={showPassword ? 'text' : 'password'}
               name="password"
-              placeholder="Password"
-              autoComplete="current-password"
+              placeholder={registering ? 'Password (8+ characters)' : 'Password'}
+              aria-label="Password"
+              minLength={registering ? 8 : undefined}
+              maxLength={256}
+              autoComplete={registering ? 'new-password' : 'current-password'}
               required
-              className="w-full bg-transparent text-sm text-ink placeholder:text-ink/45 focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink/75 focus:outline-none"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="ml-2 cursor-pointer text-ink/45 transition hover:text-ink"
+              className="ml-2 cursor-pointer text-ink/75 transition hover:text-ink"
             >
               <svg viewBox="0 0 24 24" className="size-4 fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
@@ -138,18 +150,18 @@ export default function Login({ onSuccess, onBack }) {
             </button>
           </label>
 
-          <div className="flex justify-end">
+          <div className={registering ? 'hidden' : 'flex justify-end'}>
             <button
               type="button"
               onClick={() => setError('Password reset is coming soon.')}
-              className="cursor-pointer text-xs font-medium text-ink/70 transition hover:text-ink"
+              className="cursor-pointer text-xs font-medium text-ink/75 transition hover:text-ink"
             >
               Forgot password?
             </button>
           </div>
 
           {error && (
-            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
               {error}
             </p>
           )}
@@ -157,35 +169,45 @@ export default function Login({ onSuccess, onBack }) {
           <button
             type="submit"
             disabled={pending}
-            className="mt-1 cursor-pointer rounded-xl bg-linear-to-b from-[#172b42] to-ink py-3 text-sm font-medium text-white shadow-[0_8px_20px_rgba(8,21,34,0.22)] transition hover:brightness-110 disabled:opacity-60"
+            className="group relative isolate mt-1 min-h-12 w-full cursor-pointer overflow-hidden rounded-full border border-white/90 bg-linear-to-b from-sky-200/35 via-sky-400/15 to-sky-300/30 px-4 py-3 text-sm font-semibold text-ink shadow-[inset_0_2px_3px_#fff,inset_0_-3px_6px_#398ab433,inset_0_0_9px_#ffffffa6,0_0_0_1px_#418cbb38,0_5px_14px_#2177a529] backdrop-blur-xl backdrop-saturate-180 motion-safe:transition-all motion-safe:duration-300 hover:bg-sky-200/35 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[.98] disabled:opacity-70"
           >
-            {pending ? 'Signing in…' : 'Get Started'}
+            <span aria-hidden="true" className="absolute inset-x-1 top-0.5 -z-10 h-1/2 rounded-[inherit] bg-linear-to-b from-white/75 to-white/0" />
+            <span aria-hidden="true" className="absolute inset-y-0 -left-1/2 -z-10 w-1/3 -skew-x-20 bg-linear-to-r from-transparent via-white/65 to-transparent motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:translate-x-[500%]" />
+            {registering
+              ? (pending ? 'Creating account...' : 'Create account')
+              : (pending ? 'Signing in...' : 'Get Started')}
           </button>
         </form>
 
         {/* Divider */}
-        <div className="my-5 flex items-center gap-3 text-xs text-ink/45">
-          <span className="h-px flex-1 border-b border-dotted border-ink/20" />
-          <span>Or sign in with</span>
-          <span className="h-px flex-1 border-b border-dotted border-ink/20" />
+        <div className="my-5 flex items-center gap-3 text-xs text-ink/75">
+          <span className="h-px flex-1 border-b border-dotted border-slate-400/30" />
+          <span>or</span>
+          <span className="h-px flex-1 border-b border-dotted border-slate-400/30" />
         </div>
 
-        {/* Social sign-in buttons */}
-        <div className="grid grid-cols-3 gap-2.5">
-          <button
-            type="button"
-            aria-label="Sign in with Google"
-            onClick={() => setError('Google sign-in is not configured yet.')}
-            className="flex h-11 cursor-pointer items-center justify-center rounded-xl border border-ink/8 bg-white shadow-xs transition hover:bg-ink/[0.03]"
-          >
-            <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => setError('Google sign-in is not configured yet.')}
+          className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-300/60 bg-white/50 px-2 text-sm font-medium shadow-xs motion-safe:transition-all hover:bg-white/15 hover:shadow-sm motion-safe:active:scale-[.98]"
+        >
+            <svg viewBox="0 0 24 24" className="size-5 shrink-0 rounded-full bg-white p-0.5" aria-hidden="true">
               <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.2-.9 2.3-2 3l3.2 2.5c1.9-1.7 3-4.3 3-7.4 0-.7-.1-1.4-.2-2H12Z" />
               <path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.8-5.6-4.2l-3.3 2.5C4.8 19.8 8.1 22 12 22Z" />
               <path fill="#FBBC05" d="M6.4 13.8c-.2-.6-.3-1.2-.3-1.8s.1-1.2.3-1.8L3.1 7.7C2.4 9 2 10.5 2 12s.4 3 1.1 4.3l3.3-2.5Z" />
               <path fill="#4285F4" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.8-2.8C17 3.1 14.7 2 12 2 8.1 2 4.8 4.2 3.1 7.7l3.3 2.5C7.2 7.8 9.4 6 12 6Z" />
             </svg>
+          Continue with Google
+        </button>
+
+        <p className="mt-5 text-center text-sm text-ink/75">
+          {registering ? 'Already have an account?' : 'New to LandHub?'}{' '}
+          <button type="button" disabled={pending} onClick={() => switchMode(!registering)}
+            className="cursor-pointer font-semibold text-ink underline underline-offset-4 transition-colors hover:text-ink/80">
+            {registering ? 'Sign in' : 'Create account'}
           </button>
-        </div>
+        </p>
       </motion.div>
     </div>
   )

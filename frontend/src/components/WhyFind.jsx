@@ -7,7 +7,7 @@ export default function WhyFind() {
       className="why-find absolute inset-x-[9%] bottom-[10%] z-5 grid grid-cols-2 items-start font-semibold compact:inset-x-[7%] compact:bottom-[8%] compact:grid-cols-1 compact:gap-4 motion-reduce:static motion-reduce:bg-white motion-reduce:px-[9%] motion-reduce:py-[12vh]"
       aria-labelledby="why-title"
     >
-      <h2 id="why-title" className="mt-[.35em] text-[clamp(14px,1.15vw,20px)]">Why FIND</h2>
+      <h2 id="why-title" className="mt-[.35em] text-[clamp(14px,1.15vw,20px)]">Why LANDHUB</h2>
       <p className="text-[clamp(24px,min(2.65vw,5svh),60px)] leading-[1.08] tracking-[-.05em] text-pretty compact:text-[clamp(19px,min(6.6vw,5svh),32px)]">
         <span className="sr-only">{message}</span>
         <span aria-hidden="true">

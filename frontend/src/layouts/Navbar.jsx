@@ -29,7 +29,7 @@ export default function Navbar({ session, onLoginClick, onLogout }) {
 
   return (
     <header className="fixed inset-x-0 top-3 z-50 mx-auto flex w-[94%] max-w-4xl items-center justify-between gap-1 rounded-full border border-white/60 bg-linear-to-br from-white/65 to-white/35 p-1.5 text-ink shadow-[inset_0_1px_2px_#fff9,inset_0_-1px_4px_#fff5,0_8px_30px_#0815221a] backdrop-blur-2xl backdrop-saturate-180 sm:top-5 sm:p-2 sm:pl-6">
-      <a href="#home" aria-label="FIND home" className="hidden text-2xl font-black tracking-[-0.09em] [-webkit-text-stroke:1px] sm:block">LANDHUB</a>
+      <a href="#home" aria-label="LANDHUB home" className="hidden text-2xl font-black tracking-[-0.09em] [-webkit-text-stroke:1px] sm:block">LANDHUB</a>
       <nav aria-label="Main" className="flex items-center justify-between text-[clamp(11px,3.4vw,14px)] font-medium max-sm:flex-1 sm:gap-1">
         {links.map(([id, label]) => (
           <a key={id} href={`#${id}`} aria-current={active === id ? 'location' : undefined}

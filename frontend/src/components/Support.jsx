@@ -38,7 +38,7 @@ export default function Support() {
         </h2>
         <div className="support-stack gap-6">
           <p className="max-w-[39ch] text-[clamp(17px,1.55vw,34px)] leading-[1.15] tracking-tight">
-            The real estate market never stands still. From financing your first home to managing a rental or building from scratch, FIND can help.
+            The real estate market never stands still. From financing your first home to managing a rental or building from scratch, LANDHUB can help.
           </p>
           <button type="button" onClick={() => showDetails(null)} className="support-pill bg-[#dff5ff] text-black hover:bg-white">
             Explore services ↗

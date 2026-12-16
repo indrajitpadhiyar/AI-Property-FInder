@@ -1,5 +1,25 @@
+import { useRef } from 'react'
+
 const newsletterUrl = import.meta.env.VITE_NEWSLETTER_URL
+const supportEmail = import.meta.env.VITE_SUPPORT_EMAIL || 'support@landhub.example'
 const year = new Date().getFullYear()
+
+function PolicyDialog({ title, children }) {
+  const dialog = useRef(null)
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" className="cursor-pointer hover:text-sky-200"
+        onClick={() => dialog.current.showModal()}>{title}</button>
+      <dialog ref={dialog} aria-label={title} data-lenis-prevent
+        className="m-auto max-h-[85svh] w-[min(90vw,32rem)] space-y-5 rounded-2xl bg-sky-50 p-8 text-base text-ink backdrop:bg-black/70">
+        <h2 className="text-3xl tracking-tight">{title}</h2>
+        {children}
+        <a className="block break-all underline" href={`mailto:${supportEmail}`}>{supportEmail}</a>
+        <form method="dialog"><button className="support-pill bg-ink text-white">Close</button></form>
+      </dialog>
+    </>
+  )
+}
 
 export default function Footer() {
   return (
@@ -22,21 +42,31 @@ export default function Footer() {
           <div className="flex flex-col gap-2 text-[clamp(22px,2vw,42px)] leading-tight tracking-tight [&_a:hover]:text-sky-200">
             <a href="#home">Home</a>
             <a href="#services">Services</a>
-            <a href="#support">Support</a>
             <a href="#resources">Blog &amp; Resources</a>
           </div>
           <a href="#home" className="shrink-0 pt-1 text-sm hover:underline">Back to top ↑</a>
         </nav>
       </div>
       <div>
-        <a href="#home" aria-label="FIND Property home" className="block w-full md:w-[61%]">
-          <svg viewBox="5 5 590 172" aria-hidden="true" className="w-full fill-current">
-            <use href="#find-title" fillRule="evenodd" />
+        <a href="#home" aria-label="LANDHUB home" className="block w-full md:w-[61%]">
+          <svg viewBox="5 41 590 112" aria-hidden="true" className="w-full fill-current">
+            <use href="#landhub-title" fillRule="evenodd" />
           </svg>
         </a>
         <div className="mt-8 flex flex-wrap justify-between gap-3 border-t border-white/25 pt-5 text-sm text-white/70">
-          <span>© {year} FIND Property</span>
-          <span>All rights reserved.</span>
+          <span>© {year} LANDHUB. All rights reserved.</span>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <PolicyDialog title="Terms and Conditions">
+              <p>Use LANDHUB to explore homes and services. Prices and availability can change. Confirm details with the owner or agent before making a commitment.</p>
+              <p>Keep your login details private and use only accounts you have permission to access. Contact support with questions about these terms.</p>
+            </PolicyDialog>
+            <a href="#support" className="hover:text-sky-200">Support</a>
+            <PolicyDialog title="Privacy Policy">
+              <p>When you sign in, LANDHUB sends your login details to its authentication service to verify your account.</p>
+              <p>When newsletter signup is available, subscribing sends your email address to the newsletter service. For privacy questions or requests about your information, email support.</p>
+            </PolicyDialog>
+            <a href={`mailto:${supportEmail}`} className="break-all hover:text-sky-200">{supportEmail}</a>
+          </div>
         </div>
       </div>
     </footer>

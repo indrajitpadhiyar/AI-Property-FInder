@@ -31,7 +31,7 @@ export default function Services() {
       <header className="grid grid-cols-[45%_1fr] px-[8%] py-[8vw] max-sm:grid-cols-1 max-sm:gap-6 max-sm:py-14">
         <p className="text-sm font-semibold">Services</p>
         <h2 id="services-title" className="text-[clamp(36px,4.2vw,88px)] leading-[0.98] tracking-[-0.06em]">
-          How FIND<br />Can Help You
+          How LANDHUB<br />Can Help You
         </h2>
       </header>
       {services.map(({ name, description, image, position }, index) => (
