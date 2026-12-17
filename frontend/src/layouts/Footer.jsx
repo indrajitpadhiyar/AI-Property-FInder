@@ -56,11 +56,8 @@ export default function Footer() {
         <div className="mt-8 flex flex-wrap justify-between gap-3 border-t border-white/25 pt-5 text-sm text-white/70">
           <span>© {year} LANDHUB. All rights reserved.</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <PolicyDialog title="Terms and Conditions">
-              <p>Use LANDHUB to explore homes and services. Prices and availability can change. Confirm details with the owner or agent before making a commitment.</p>
-              <p>Keep your login details private and use only accounts you have permission to access. Contact support with questions about these terms.</p>
-            </PolicyDialog>
-            <a href="#support" className="hover:text-sky-200">Support</a>
+            <a href="/terms-and-conditions" className="hover:text-sky-200">Terms and Conditions</a>
+            <a href="/support" className="hover:text-sky-200">Support</a>
             <PolicyDialog title="Privacy Policy">
               <p>When you sign in, LANDHUB sends your login details to its authentication service to verify your account.</p>
               <p>When newsletter signup is available, subscribing sends your email address to the newsletter service. For privacy questions or requests about your information, email support.</p>

@@ -4,7 +4,7 @@ import clouds from '../assets/images/HeroSectionAssets/Fluffy Panoramic Cumulus 
 import landhubLogo from '../assets/images/HeroSectionAssets/Screenshot 2026-12-14 133528.png'
 
 
-export default function Login({ onSuccess, onBack }) {
+export default function Login({ onSuccess }) {
   const reduced = useReducedMotion()
   const [showPassword, setShowPassword] = useState(false)
   const [pending, setPending] = useState(false)
@@ -54,7 +54,7 @@ export default function Login({ onSuccess, onBack }) {
   }
 
   return (
-    <div className="relative isolate flex min-h-dvh w-full items-center justify-center bg-linear-to-b from-[#8bcef1] via-[#e3f2fa] to-[#f8fafc] px-4 py-20 text-ink">
+    <div className="relative isolate flex min-h-dvh w-full items-center justify-center bg-linear-to-b from-[#8bcef1] via-[#e3f2fa] to-[#f8fafc] px-4 pt-28 pb-12 text-ink">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         <img src={clouds} alt="" className="absolute -left-[21%] -bottom-[10%] h-[61%] w-[85%] object-cover opacity-80" />
         <img src={clouds} alt="" className="absolute -right-[12%] -bottom-[8%] h-[46%] w-[75%] -scale-x-100 object-cover opacity-75" />
@@ -67,15 +67,6 @@ export default function Login({ onSuccess, onBack }) {
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={onBack}
-        aria-label="Back to home"
-        className="absolute top-5 left-5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-400/30 bg-white/35 px-4 py-2 text-sm shadow-[inset_0_1px_5px_#ffffff66] backdrop-blur-md transition hover:bg-white/20"
-      >
-        <span aria-hidden="true">←</span>
-        Home
-      </button>
 
       {/* Frosted glass sign-in card */}
       <motion.div
@@ -210,5 +201,5 @@ export default function Login({ onSuccess, onBack }) {
         </p>
       </motion.div>
     </div>
-  )
+  ) 
 }
