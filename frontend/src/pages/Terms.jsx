@@ -1,4 +1,4 @@
-﻿import { motion, useReducedMotion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 
 const terms = [
   ['Using LANDHUB', 'Use LANDHUB to explore properties, compare listings and ask about real estate services. When you use the site, you agree to follow these terms. If you have a question about them, contact us before you continue.'],
@@ -41,7 +41,10 @@ export default function Terms() {
               </motion.section>
             ))}
             <div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-ink p-8 text-white">
-              <h2 className="text-2xl tracking-tight">Questions about these terms?</h2>
+              <div>
+                <h2 className="text-2xl tracking-tight">Questions about these terms?</h2>
+                <p className="mt-1 text-sm text-sky-100">Email us at landhub.support@gmail.com</p>
+              </div>
               <a href="/support/form" className="support-pill bg-sky-100 text-ink hover:bg-white">Contact support ↗</a>
             </div>
           </div>

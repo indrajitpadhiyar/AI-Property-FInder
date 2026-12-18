@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import LocomotiveScroll from 'locomotive-scroll'
 import 'locomotive-scroll/locomotive-scroll.css'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Intro from './components/Intro/Intro'
+import Account from './pages/Account'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import SupportPage from './pages/SupportPage'
 import SupportGuide from './pages/SupportGuide'
 
 import Navbar from './layouts/Navbar'
+import Footer from './layouts/Footer'
+import LegalNotice from './pages/LegalNotice'
 import Terms from './pages/Terms'
+import { clearStoredToken, fetchCurrentUser, getStoredToken, setStoredToken } from './lib/auth'
 
 const introKey = 'landhub.introShown'
 
@@ -17,10 +21,40 @@ export default function App() {
   const [path, setPath] = useState(() => window.location.pathname.replace(/\/$/, '') || '/')
   const [session, setSession] = useState(null)
 
-  function navigate(url) {
+  const navigate = useCallback((url) => {
     window.history.pushState(null, '', url)
-    setPath(window.location.pathname)
-  }
+    setPath(window.location.pathname.replace(/\/$/, '') || '/')
+  }, [])
+
+  const handleAuthSuccess = useCallback((result) => {
+    if (result?.token) setStoredToken(result.token)
+    setSession(result)
+    navigate('/')
+  }, [navigate])
+
+  const handleLogout = useCallback(() => {
+    clearStoredToken()
+    setSession(null)
+    if (window.location.pathname.replace(/\/$/, '') === '/account') {
+      navigate('/')
+    }
+  }, [navigate])
+
+  useEffect(() => {
+    const token = getStoredToken()
+    if (!token) return
+    let cancelled = false
+    fetchCurrentUser(token)
+      .then((data) => {
+        if (!cancelled) setSession({ user: data.user, token })
+      })
+      .catch(() => {
+        clearStoredToken()
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   function followLink(event) {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -64,9 +98,20 @@ export default function App() {
     else window.scrollTo(0, 0)
   }, [path, showIntro])
 
+  const effectivePath = session && path === '/login' ? '/' : path
+
+  useEffect(() => {
+    if (session && path === '/login') {
+      window.history.replaceState(null, '', '/')
+    }
+  }, [session, path])
+
   useEffect(() => {
     if (!session) return undefined
-    const timer = window.setTimeout(() => setSession(null), 3600000)
+    const timer = window.setTimeout(() => {
+      clearStoredToken()
+      setSession(null)
+    }, 3600000)
     return () => window.clearTimeout(timer)
   }, [session])
 
@@ -96,20 +141,31 @@ export default function App() {
   }
 
   let content = <Home />
-  if (path === '/support') content = <SupportGuide />
-  if (path === '/support/form') content = <SupportPage />
-  if (path === '/terms-and-conditions') content = <Terms />
-  if (path === '/login') {
-    content = <Login onSuccess={(result) => {
-      setSession(result)
-      navigate('/')
-    }} />
+  if (effectivePath === '/support') content = <SupportGuide />
+  if (effectivePath === '/support/form') content = <SupportPage session={session} />
+  if (effectivePath === '/terms-and-conditions') content = <Terms />
+  if (effectivePath === '/privacy-policy') content = <LegalNotice />
+  if (effectivePath === '/account') {
+    content = (
+      <Account
+        session={session}
+        onUserUpdate={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
+        onLogout={handleLogout}
+        onNavigateLogin={() => navigate('/login')}
+      />
+    )
   }
+  if (effectivePath === '/login') {
+    content = <Login onSuccess={handleAuthSuccess} />
+  }
+
+  const showPageFooter = effectivePath !== '/' && effectivePath !== '/login'
 
   return (
     <div onClick={followLink}>
-      <Navbar path={path} session={session} onLogout={() => setSession(null)} />
+      <Navbar path={effectivePath} session={session} onLogout={handleLogout} />
       {content}
+      {showPageFooter && <Footer isHome={false} />}
     </div>
   )
 }

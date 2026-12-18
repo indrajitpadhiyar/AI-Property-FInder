@@ -1,0 +1,110 @@
+const TOKEN_KEY = 'landhub.token'
+
+export function getStoredToken() {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function setStoredToken(token) {
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token)
+    else window.localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+export function clearStoredToken() {
+  setStoredToken('')
+}
+
+export async function apiRequest(path, { method = 'GET', token, body } = {}) {
+  const headers = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 12000)
+  try {
+    const response = await fetch(path, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      const error = new Error(data.message || 'Request failed')
+      error.status = response.status
+      throw error
+    }
+    return data
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Request timed out. Make sure the backend server is running.')
+    }
+    throw err
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+export function fetchCurrentUser(token) {
+  return apiRequest('/api/auth/me', { token })
+}
+
+export function updateProfile(token, { username }) {
+  return apiRequest('/api/auth/me', {
+    method: 'PATCH',
+    token,
+    body: { username },
+  })
+}
+
+export function changePassword(token, { currentPassword, newPassword }) {
+  return apiRequest('/api/auth/change-password', {
+    method: 'POST',
+    token,
+    body: { currentPassword, newPassword },
+  })
+}
+
+export function getPhoneVerificationStatus(token, phone) {
+  const query = phone ? `?phone=${encodeURIComponent(phone)}` : ''
+  return apiRequest(`/api/phone-verification/status${query}`, { token })
+}
+
+export function sendPhoneOtp(token, { phone }) {
+  return apiRequest('/api/phone-verification/send', {
+    method: 'POST',
+    token,
+    body: { phone },
+  })
+}
+
+export function resendPhoneOtp(token, { phone }) {
+  return apiRequest('/api/phone-verification/resend', {
+    method: 'POST',
+    token,
+    body: { phone },
+  })
+}
+
+export function verifyPhoneOtp(token, { phone, otp }) {
+  return apiRequest('/api/phone-verification/verify', {
+    method: 'POST',
+    token,
+    body: { phone, otp },
+  })
+}
+
+export function submitIdVerification(token, { idType, idNumber }) {
+  return apiRequest('/api/auth/verify-id', {
+    method: 'POST',
+    token,
+    body: { idType, idNumber },
+  })
+}

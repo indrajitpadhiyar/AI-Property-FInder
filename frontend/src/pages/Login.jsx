@@ -1,17 +1,47 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import clouds from '../assets/images/HeroSectionAssets/Fluffy Panoramic Cumulus Cloud Cutout.png'
 import landhubLogo from '../assets/images/HeroSectionAssets/Screenshot 2026-12-14 133528.png'
+import { fetchCurrentUser } from '../lib/auth'
 
 
 export default function Login({ onSuccess }) {
   const reduced = useReducedMotion()
+  const [oauthToken] = useState(() => new URLSearchParams(window.location.search).get('token') || '')
+  const [oauthError] = useState(() => new URLSearchParams(window.location.search).get('error') || '')
+
   const [showPassword, setShowPassword] = useState(false)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [pending, setPending] = useState(() => Boolean(oauthToken))
+  const [error, setError] = useState(() => oauthError)
 
   const [registering, setRegistering] = useState(false)
   const [created, setCreated] = useState(false)
+
+  useEffect(() => {
+    if (!oauthToken && !oauthError) return
+
+    if (!oauthToken) {
+      window.history.replaceState(null, '', '/login')
+      return
+    }
+
+    let cancelled = false
+    fetchCurrentUser(oauthToken)
+      .then((data) => {
+        if (cancelled) return
+        window.history.replaceState(null, '', '/login')
+        onSuccess({ user: data.user, token: oauthToken })
+      })
+      .catch((err) => {
+        if (cancelled) return
+        window.history.replaceState(null, '', '/login')
+        setError(err.message || 'Could not complete Google sign-in.')
+        setPending(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [oauthToken, oauthError, onSuccess])
 
   function switchMode(signup) {
     setRegistering(signup)
@@ -28,17 +58,21 @@ export default function Login({ onSuccess }) {
     setPending(true)
     setError('')
     try {
+      const controller = new AbortController()
+      const timer = window.setTimeout(() => controller.abort(), 12000)
       const response = await fetch(registering ? '/api/auth/register' : '/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        signal: controller.signal,
       })
-      const result = await response.json()
+      window.clearTimeout(timer)
+      const result = await response.json().catch(() => ({}))
       if (!response.ok || !result.user || (!registering && !result.token)) {
         setError(result.message || 'Unable to continue. Please try again.')
         return
       }
-      if (registering) {
+      if (registering && !result.token) {
         form.elements.namedItem('password').value = ''
         switchMode(false)
         setCreated(true)
@@ -46,8 +80,12 @@ export default function Login({ onSuccess }) {
       }
       form.reset()
       onSuccess(result)
-    } catch {
-      setError('Account service is unavailable. Please try again later.')
+    } catch (err) {
+      setError(
+        err?.name === 'AbortError'
+          ? 'Request timed out. Make sure the backend server is running.'
+          : 'Account service is unavailable. Please try again later.'
+      )
     } finally {
       setPending(false)
     }
@@ -180,8 +218,12 @@ export default function Login({ onSuccess }) {
         <button
           type="button"
           disabled={pending}
-          onClick={() => setError('Google sign-in is not configured yet.')}
-          className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-300/60 bg-white/50 px-2 text-sm font-medium shadow-xs motion-safe:transition-all hover:bg-white/15 hover:shadow-sm motion-safe:active:scale-[.98]"
+          onClick={() => {
+            setError('')
+            setPending(true)
+            window.location.href = '/api/auth/google'
+          }}
+          className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-300/60 bg-white/50 px-2 text-sm font-medium shadow-xs motion-safe:transition-all hover:bg-white/15 hover:shadow-sm motion-safe:active:scale-[.98] disabled:opacity-70"
         >
             <svg viewBox="0 0 24 24" className="size-5 shrink-0 rounded-full bg-white p-0.5" aria-hidden="true">
               <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.2-.9 2.3-2 3l3.2 2.5c1.9-1.7 3-4.3 3-7.4 0-.7-.1-1.4-.2-2H12Z" />

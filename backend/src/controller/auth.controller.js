@@ -2,36 +2,244 @@ import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import jwt from "jsonwebtoken";
 import User from "../model/user.model.js";
-import { JWT_SECRET } from "../env/env.js";
+import {
+  FRONTEND_URL,
+  GOOGLE_AUTH_CLIENT_ID,
+  GOOGLE_AUTH_CLIENT_SECRET,
+  GOOGLE_CALLBACK_URL,
+  JWT_SECRET,
+} from "../env/env.js";
 
 const deriveKey = promisify(scrypt);
 
-function publicUser({ id, username, email }) {
-  return { id, username, email };
+export function publicUser(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    avatar: user.avatar || "",
+    authProvider: user.authProvider || "local",
+    phone: user.phone || "",
+    isPhoneVerified: Boolean(user.isPhoneVerified),
+    phoneVerifiedAt: user.phoneVerifiedAt || null,
+    idVerification: {
+      idType: user.idVerification?.idType || "",
+      idNumberLast4: user.idVerification?.idNumberLast4 || "",
+      status: user.idVerification?.status || "unverified",
+      submittedAt: user.idVerification?.submittedAt || null,
+    },
+  };
+}
+
+function signAppToken(userId) {
+  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: "1h" });
+}
+
+async function hashPassword(password) {
+  const salt = randomBytes(16).toString("hex");
+  const hash = await deriveKey(password, salt, 64);
+  return `${salt}:${hash.toString("hex")}`;
+}
+
+async function verifyPassword(password, storedPassword) {
+  const [salt, hash] = storedPassword?.split(":") ?? [];
+  // Do the same expensive work for unknown emails or passwordless accounts.
+  const key = await deriveKey(password, salt || randomBytes(16), 64);
+  const expected = Buffer.from(hash ?? "", "hex");
+  return Boolean(storedPassword) && expected.length === key.length && timingSafeEqual(key, expected);
+}
+
+async function createUniqueUsername(rawName, email) {
+  const fallback = (email.split("@")[0] || "user").replace(/[^a-zA-Z0-9._-]/g, "");
+  const base = (rawName || fallback || "user").trim().slice(0, 52) || "user";
+  let candidate = base;
+  for (let i = 0; i < 5; i++) {
+    const existing = await User.exists({ username: candidate });
+    if (!existing) return candidate;
+    candidate = `${base.slice(0, 48)}_${randomBytes(3).toString("hex")}`;
+  }
+  return `user_${randomBytes(6).toString("hex")}`;
 }
 
 export async function register(req, res) {
   const { username, email, password } = req.body;
-  const salt = randomBytes(16).toString("hex");
-  const hash = await deriveKey(password, salt, 64);
   const user = await User.create({
-    username,
+    username: username.trim(),
     email,
-    password: `${salt}:${hash.toString("hex")}`,
+    password: await hashPassword(password),
+    authProvider: "local",
   });
-  res.status(201).json({ user: publicUser(user) });
+  const token = signAppToken(user.id);
+  res.status(201).json({ user: publicUser(user), token });
 }
 
 export async function login(req, res) {
   const { email, password } = req.body;
   const user = await User.findOne({ email }).select("+password");
-  const [salt, hash] = user?.password.split(":") ?? [];
-  // Do the same expensive work for unknown emails.
-  const key = await deriveKey(password, salt || randomBytes(16), 64);
-  const expected = Buffer.from(hash ?? "", "hex");
-  if (!user || expected.length !== key.length || !timingSafeEqual(key, expected)) {
+  const valid = await verifyPassword(password, user?.password);
+  if (!user || !valid) {
     return res.status(401).json({ message: "Invalid email or password" });
   }
-  const token = jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: "1h" });
+  const token = signAppToken(user.id);
   res.json({ user: publicUser(user), token });
+}
+
+export function getMe(req, res) {
+  res.json({ user: publicUser(req.user) });
+}
+
+export async function updateMe(req, res) {
+  const { username } = req.body ?? {};
+  if (typeof username !== "string" || !username.trim() || username.trim().length > 64) {
+    return res.status(400).json({ message: "Username must be 1 to 64 characters" });
+  }
+  req.user.username = username.trim();
+  await req.user.save();
+  res.json({ user: publicUser(req.user) });
+}
+
+export async function changePassword(req, res) {
+  const { currentPassword, newPassword } = req.body ?? {};
+  if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 256) {
+    return res.status(400).json({ message: "New password must be 8 to 256 characters" });
+  }
+  const user = await User.findById(req.userId).select("+password");
+  if (!user) {
+    return res.status(404).json({ message: "User not found" });
+  }
+  if (user.password) {
+    if (typeof currentPassword !== "string" || !(await verifyPassword(currentPassword, user.password))) {
+      return res.status(401).json({ message: "Current password is incorrect" });
+    }
+  }
+  user.password = await hashPassword(newPassword);
+  await user.save();
+  res.json({ message: "Password updated successfully" });
+}
+
+const allowedIdTypes = new Set(["aadhaar", "pan", "passport", "driving_license"]);
+
+export async function submitIdVerification(req, res) {
+  const { idType, idNumber } = req.body ?? {};
+  if (typeof idType !== "string" || !allowedIdTypes.has(idType)) {
+    return res.status(400).json({ message: "Select a valid ID type" });
+  }
+  const cleaned = typeof idNumber === "string" ? idNumber.trim().replace(/\s+/g, "") : "";
+  if (!/^[a-zA-Z0-9-]{6,24}$/.test(cleaned)) {
+    return res.status(400).json({ message: "Enter a valid ID number (6 to 24 characters)" });
+  }
+  req.user.idVerification = {
+    idType,
+    idNumberLast4: cleaned.slice(-4).toUpperCase(),
+    status: "pending",
+    submittedAt: new Date(),
+  };
+  await req.user.save();
+  res.json({ user: publicUser(req.user), message: "ID submitted for verification." });
+}
+
+export function googleAuth(req, res) {
+  if (!GOOGLE_AUTH_CLIENT_ID || !GOOGLE_AUTH_CLIENT_SECRET) {
+    return res.redirect(`${FRONTEND_URL}/login?error=${encodeURIComponent("Google sign-in is not configured on the server.")}`);
+  }
+  const state = jwt.sign(
+    { nonce: randomBytes(16).toString("hex"), purpose: "google-oauth" },
+    JWT_SECRET,
+    { expiresIn: "10m" }
+  );
+  const params = new URLSearchParams({
+    client_id: GOOGLE_AUTH_CLIENT_ID,
+    redirect_uri: GOOGLE_CALLBACK_URL,
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    prompt: "select_account",
+  });
+  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+}
+
+export async function googleCallback(req, res) {
+  const redirectError = (message) =>
+    res.redirect(`${FRONTEND_URL}/login?error=${encodeURIComponent(message)}`);
+
+  if (!GOOGLE_AUTH_CLIENT_ID || !GOOGLE_AUTH_CLIENT_SECRET) {
+    return redirectError("Google sign-in is not configured on the server.");
+  }
+  if (req.query.error) {
+    return redirectError("Google sign-in was cancelled or denied.");
+  }
+
+  const { code, state } = req.query;
+  if (typeof code !== "string" || typeof state !== "string") {
+    return redirectError("Invalid Google callback parameters.");
+  }
+
+  try {
+    const statePayload = jwt.verify(state, JWT_SECRET);
+    if (statePayload.purpose !== "google-oauth") {
+      return redirectError("Invalid Google authentication state.");
+    }
+  } catch {
+    return redirectError("Google sign-in session expired. Please try again.");
+  }
+
+  try {
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: GOOGLE_AUTH_CLIENT_ID,
+        client_secret: GOOGLE_AUTH_CLIENT_SECRET,
+        redirect_uri: GOOGLE_CALLBACK_URL,
+        grant_type: "authorization_code",
+      }),
+    });
+    const tokenData = await tokenResponse.json();
+    if (!tokenResponse.ok || !tokenData.access_token) {
+      return redirectError("Failed to exchange Google authorization code.");
+    }
+
+    const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+    const profile = await profileResponse.json();
+    if (!profileResponse.ok || !profile.sub || !profile.email) {
+      return redirectError("Could not retrieve Google account information.");
+    }
+    if (profile.email_verified === false) {
+      return redirectError("Your Google email address is not verified.");
+    }
+
+    const normalizedEmail = profile.email.trim().toLowerCase();
+    let user = await User.findOne({ $or: [{ googleId: profile.sub }, { email: normalizedEmail }] });
+
+    if (user) {
+      let dirty = false;
+      if (!user.googleId) {
+        user.googleId = profile.sub;
+        dirty = true;
+      }
+      if (!user.avatar && profile.picture) {
+        user.avatar = profile.picture;
+        dirty = true;
+      }
+      if (dirty) await user.save();
+    } else {
+      const username = await createUniqueUsername(profile.name, normalizedEmail);
+      user = await User.create({
+        username,
+        email: normalizedEmail,
+        googleId: profile.sub,
+        avatar: profile.picture || "",
+        authProvider: "google",
+      });
+    }
+
+    const token = signAppToken(user.id);
+    return res.redirect(`${FRONTEND_URL}/login?token=${encodeURIComponent(token)}`);
+  } catch (error) {
+    console.error("Google OAuth callback error", error.name);
+    return redirectError("Google sign-in failed. Please try again.");
+  }
 }

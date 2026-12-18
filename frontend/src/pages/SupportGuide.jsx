@@ -83,7 +83,10 @@ export default function SupportGuide() {
           </section>
         ))}
         <div className="flex flex-wrap items-center justify-between gap-6 border-t-[3px] border-black py-16">
-          <h2 className="text-4xl font-semibold tracking-[-.06em] md:text-6xl">Still need help?</h2>
+          <div>
+            <h2 className="text-4xl font-semibold tracking-[-.06em] md:text-6xl">Still need help?</h2>
+            <p className="mt-2 text-sm text-black/70">Email us at <a href="mailto:landhub.support@gmail.com" className="underline">landhub.support@gmail.com</a> or send a request below.</p>
+          </div>
           <a href="/support/form" className="group inline-flex items-center gap-8 rounded-full bg-black px-7 py-4 text-white hover:bg-ink">
             Open support form <span aria-hidden="true" className="text-xl motion-safe:transition-transform motion-safe:group-hover:translate-x-1">→</span>
           </a>

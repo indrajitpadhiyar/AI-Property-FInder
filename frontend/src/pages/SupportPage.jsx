@@ -3,7 +3,7 @@ import photo from '../assets/1643389.jpg'
 
 const field = 'mt-2 block w-full rounded-xl border border-ink/20 bg-white px-4 py-3 text-base font-normal focus:outline-2 focus:outline-sky-700'
 
-export default function SupportPage() {
+export default function SupportPage({ session }) {
   const [pending, setPending] = useState(false)
   const [status, setStatus] = useState('')
 
@@ -54,8 +54,8 @@ export default function SupportPage() {
           <h2 className="text-3xl tracking-tight">Send a request</h2>
           <p className="mt-2 text-sm text-ink/70">All fields are required. Use an email where we can reach you.</p>
           <fieldset disabled={pending} className="mt-7 grid gap-5 text-sm font-medium">
-            <label>Full name<input className={field} name="name" autoComplete="name" maxLength={100} required /></label>
-            <label>Email address<input className={field} type="email" name="email" autoComplete="email" maxLength={254} required /></label>
+            <label>Full name<input className={field} name="name" defaultValue={session?.user?.username || ''} autoComplete="name" maxLength={100} required /></label>
+            <label>Email address<input className={field} type="email" name="email" defaultValue={session?.user?.email || ''} autoComplete="email" maxLength={254} required /></label>
             <label>Subject<input className={field} name="subject" maxLength={150} required /></label>
             <label>Message<textarea className={field} name="message" rows={5} maxLength={2000} required placeholder="Please leave out passwords and payment details." /></label>
             <button className="cursor-pointer rounded-full bg-ink px-6 py-4 text-white hover:bg-sky-900 disabled:opacity-60">{pending ? 'Sending…' : 'Send request ↗'}</button>

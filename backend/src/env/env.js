@@ -1,7 +1,27 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-
+export const NODE_ENV = process.env.NODE_ENV || "development";
 export const port = process.env.PORT || 3000;
 export const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI || "mongodb://localhost:27017/mydatabase";
 export const JWT_SECRET = process.env.JWT_SECRET;
+export const GOOGLE_AUTH_CLIENT_ID = process.env.GOOGLE_AUTH_CLIENT_ID;
+export const GOOGLE_AUTH_CLIENT_SECRET = process.env.GOOGLE_AUTH_CLIENT_SECRET;
+export const FRONTEND_URL = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
+export const GOOGLE_CALLBACK_URL =
+  process.env.GOOGLE_CALLBACK_URL || `http://localhost:${port}/api/auth/google/callback`;
+
+export const REDIS_URL = process.env.REDIS_URL || "";
+export const OTP_HMAC_SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET || "";
+
+export const SMS_PROVIDER = (process.env.SMS_PROVIDER || "textbee").toLowerCase();
+export const TEXTBEE_API_KEY = process.env.TEXTBEE_API_KEY || "";
+export const TEXTBEE_DEVICE_ID = process.env.TEXTBEE_DEVICE_ID || "";
+export const TEXTBEE_BASE_URL = (process.env.TEXTBEE_BASE_URL || "https://api.textbee.dev/api/v1").replace(/\/$/, "");
+
+export const MSG91_AUTH_KEY = process.env.MSG91_AUTH_KEY || "";
+export const MSG91_TEMPLATE_ID = process.env.MSG91_TEMPLATE_ID || "";
+
+export const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || "";
+export const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || "";
+export const TWILIO_FROM_NUMBER = process.env.TWILIO_FROM_NUMBER || "";

@@ -1,0 +1,42 @@
+import {
+  MSG91_AUTH_KEY,
+  MSG91_TEMPLATE_ID,
+  NODE_ENV,
+  SMS_PROVIDER,
+  TEXTBEE_API_KEY,
+  TEXTBEE_BASE_URL,
+  TEXTBEE_DEVICE_ID,
+  TWILIO_ACCOUNT_SID,
+  TWILIO_AUTH_TOKEN,
+  TWILIO_FROM_NUMBER,
+} from "../../env/env.js";
+import { createMockSmsProvider } from "./mock.provider.js";
+import { createMsg91Provider } from "./msg91.provider.js";
+import { createTextBeeProvider } from "./textbee.provider.js";
+import { createTwilioProvider } from "./twilio.provider.js";
+
+export function createSmsProvider(providerName = SMS_PROVIDER) {
+  switch (providerName) {
+    case "textbee":
+      return createTextBeeProvider({
+        apiKey: TEXTBEE_API_KEY,
+        deviceId: TEXTBEE_DEVICE_ID,
+        baseUrl: TEXTBEE_BASE_URL,
+      });
+    case "mock":
+      return createMockSmsProvider({ nodeEnv: NODE_ENV });
+    case "msg91":
+      return createMsg91Provider({
+        authKey: MSG91_AUTH_KEY,
+        templateId: MSG91_TEMPLATE_ID,
+      });
+    case "twilio":
+      return createTwilioProvider({
+        accountSid: TWILIO_ACCOUNT_SID,
+        authToken: TWILIO_AUTH_TOKEN,
+        fromNumber: TWILIO_FROM_NUMBER,
+      });
+    default:
+      throw new Error(`Unsupported SMS provider: ${providerName}`);
+  }
+}
