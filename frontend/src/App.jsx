@@ -6,6 +6,7 @@ import Intro from './components/Intro/Intro'
 import Account from './pages/Account'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import Properties from './pages/Properties'
 import SupportPage from './pages/SupportPage'
 import SupportGuide from './pages/SupportGuide'
 
@@ -141,6 +142,16 @@ export default function App() {
   }
 
   let content = <Home />
+  if (effectivePath === '/properties') {
+    content = (
+      <Properties
+        session={session}
+        onUserUpdate={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
+        onNavigateLogin={() => navigate('/login')}
+        onNavigateSupport={() => navigate('/support/form')}
+      />
+    )
+  }
   if (effectivePath === '/support') content = <SupportGuide />
   if (effectivePath === '/support/form') content = <SupportPage session={session} />
   if (effectivePath === '/terms-and-conditions') content = <Terms />

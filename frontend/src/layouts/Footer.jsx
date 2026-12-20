@@ -23,7 +23,7 @@ export default function Footer({ isHome = true }) {
           <div className="flex flex-col gap-2 text-[clamp(22px,2vw,42px)] leading-tight tracking-tight [&_a:hover]:text-sky-200">
             <a href="/#home">Home</a>
             <a href="/#services">Services</a>
-            <a href="/#resources">Blog &amp; Resources</a>
+            <a href="/properties">Properties</a>
             <a href="/support">Support Documentation</a>
           </div>
           <button

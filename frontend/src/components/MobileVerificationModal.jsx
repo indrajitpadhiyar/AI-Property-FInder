@@ -59,7 +59,7 @@ export default function MobileVerificationModal({
       setExpiresIn(data.expiresIn ?? 300)
       if (data.mockCode) setMockCode(data.mockCode)
       setStep('otp')
-      setStatus(data.message || 'Verification code sent to your mobile.')
+      setStatus(data.message || 'Verification code sent to your WhatsApp.')
     } catch (err) {
       setError(err.message || 'Could not send verification code.')
     } finally {
@@ -134,7 +134,7 @@ export default function MobileVerificationModal({
             <h2 id="mobile-verify-title" className="text-xl font-bold tracking-tight text-slate-900">
               Verify mobile number
             </h2>
-            <p className="text-xs text-slate-500">Indian mobile numbers (+91) via SMS OTP</p>
+            <p className="text-xs text-slate-500">Indian mobile numbers (+91) via WhatsApp OTP</p>
           </div>
         </div>
 

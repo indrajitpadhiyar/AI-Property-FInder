@@ -22,6 +22,12 @@ export const TEXTBEE_BASE_URL = (process.env.TEXTBEE_BASE_URL || "https://api.te
 export const MSG91_AUTH_KEY = process.env.MSG91_AUTH_KEY || "";
 export const MSG91_TEMPLATE_ID = process.env.MSG91_TEMPLATE_ID || "";
 
+export const WHATSAPP_ACCESS_TOKEN = process.env.WHATSAPP_ACCESS_TOKEN || "";
+export const WHATSAPP_PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID || "";
+export const WHATSAPP_API_VERSION = process.env.WHATSAPP_API_VERSION || "v22.0";
+export const WHATSAPP_TEMPLATE_NAME = process.env.WHATSAPP_TEMPLATE_NAME || "";
+export const WHATSAPP_TEMPLATE_LANG = process.env.WHATSAPP_TEMPLATE_LANG || "en_US";
+
 export const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || "";
 export const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || "";
 export const TWILIO_FROM_NUMBER = process.env.TWILIO_FROM_NUMBER || "";

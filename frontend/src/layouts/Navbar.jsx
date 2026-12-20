@@ -5,7 +5,7 @@ const links = [
   ['home', 'Home'],
   ['services', 'Services'],
   ['support', 'Support'],
-  ['resources', 'Blog'],
+  ['properties', 'Properties'],
 ]
 
 export default function Navbar({ path, session, onLogout }) {
@@ -16,7 +16,7 @@ export default function Navbar({ path, session, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [avatarFailed, setAvatarFailed] = useState(false)
   const menuRef = useRef(null)
-  const active = path === '/' ? sectionId : path.startsWith('/support') ? 'support' : null
+  const active = path === '/' ? sectionId : path.startsWith('/support') ? 'support' : path.startsWith('/properties') ? 'properties' : null
   const reduced = useReducedMotion()
 
   useEffect(() => {
@@ -65,7 +65,7 @@ export default function Navbar({ path, session, onLogout }) {
       <LayoutGroup id="navbar-pill">
         <nav aria-label="Main" className="flex items-center justify-between text-[clamp(11px,3.4vw,14px)] font-medium max-sm:flex-1 sm:gap-1">
           {links.map(([id, label]) => (
-            <a key={id} href={id === 'support' ? '/support' : `/#${id}`} aria-current={active === id ? 'location' : undefined}
+            <a key={id} href={id === 'support' ? '/support' : id === 'properties' ? '/properties' : `/#${id}`} aria-current={active === id ? 'location' : undefined}
               className="relative isolate rounded-full px-[1.6vw] py-3 transition-colors hover:bg-white/20 sm:px-4">
               {active === id && (
                 <motion.span aria-hidden="true" layoutId="nav-highlight"

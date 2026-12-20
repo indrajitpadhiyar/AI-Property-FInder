@@ -1,11 +1,19 @@
 import Dashboard from './Dashboard'
 import { useState } from 'react'
 import MobileVerificationModal from '../components/MobileVerificationModal'
+import ModernSelect from '../components/ModernSelect'
 import {
   changePassword,
   submitIdVerification,
   updateProfile,
 } from '../lib/auth'
+
+const idTypeOptions = [
+  { value: 'aadhaar', label: 'Aadhaar Card' },
+  { value: 'pan', label: 'PAN Card' },
+  { value: 'passport', label: 'Passport' },
+  { value: 'driving_license', label: 'Driving License' },
+]
 
 const navItems = [
   { id: 'dashboard', label: 'Dashboard' },
@@ -381,19 +389,17 @@ export default function Account({ session, onUserUpdate, onLogout, onNavigateLog
                 </div>
 
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm font-medium">
-                    ID Type
-                    <select
+                  <div className="block text-sm font-medium">
+                    <span>ID Type</span>
+                    <ModernSelect
                       value={idType}
-                      onChange={(e) => setIdType(e.target.value)}
-                      className="mt-2 block w-full rounded-xl border border-ink/20 bg-white px-4 py-3 text-sm focus:outline-2 focus:outline-sky-700"
-                    >
-                      <option value="aadhaar">Aadhaar Card</option>
-                      <option value="pan">PAN Card</option>
-                      <option value="passport">Passport</option>
-                      <option value="driving_license">Driving License</option>
-                    </select>
-                  </label>
+                      onChange={setIdType}
+                      options={idTypeOptions}
+                      ariaLabel="ID Type"
+                      className="mt-2"
+                      buttonClassName="rounded-xl"
+                    />
+                  </div>
                   <label className="block text-sm font-medium">
                     ID Number
                     <input
@@ -503,7 +509,6 @@ export default function Account({ session, onUserUpdate, onLogout, onNavigateLog
           open
           onClose={() => setPhoneModalOpen(false)}
           token={token}
-          initialPhone={user.phone}
           reason={phoneModalReason}
           onVerified={(updatedUser) => onUserUpdate(updatedUser)}
         />

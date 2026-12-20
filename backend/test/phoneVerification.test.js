@@ -6,6 +6,7 @@ import { createOtpService, OtpServiceError } from "../src/services/otp.service.j
 import { createMockSmsProvider } from "../src/services/sms/mock.provider.js";
 import { SmsGatewayError } from "../src/services/sms/sms.error.js";
 import { createTextBeeProvider } from "../src/services/sms/textbee.provider.js";
+import { createWhatsAppProvider } from "../src/services/sms/whatsapp.provider.js";
 import { validateIndianMobile } from "../src/utils/phone.js";
 
 test("validateIndianMobile normalizes valid Indian numbers and rejects invalid ones", () => {
@@ -55,6 +56,49 @@ test("TextBee provider sends SMS via Axios and maps gateway errors", async () =>
     },
   });
   await assert.rejects(() => failingProvider.sendSms({ to: "+919876543210", message: "Test" }), SmsGatewayError);
+});
+
+test("WhatsApp provider sends text and template OTPs via Graph API and maps errors", async () => {
+  const calls = [];
+  const httpClient = {
+    async post(url, body, config) {
+      calls.push({ url, body, config });
+      return { data: { messages: [{ id: "wamid.123" }] } };
+    },
+  };
+
+  const textProvider = createWhatsAppProvider({
+    accessToken: "wa-token",
+    phoneNumberId: "1029384756",
+    httpClient,
+  });
+  const textRes = await textProvider.sendSms({
+    to: "+919876543210",
+    otp: "654321",
+    message: "Your code is 654321",
+  });
+  assert.equal(textRes.provider, "whatsapp");
+  assert.equal(textRes.messageId, "wamid.123");
+  assert.equal(calls[0].url, "/1029384756/messages");
+  assert.equal(calls[0].config.headers.Authorization, "Bearer wa-token");
+  assert.equal(calls[0].body.to, "919876543210");
+  assert.equal(calls[0].body.type, "text");
+  assert.equal(calls[0].body.text.body, "Your code is 654321");
+
+  const templateProvider = createWhatsAppProvider({
+    accessToken: "wa-token",
+    phoneNumberId: "1029384756",
+    templateName: "otp_verify",
+    templateLang: "en",
+    httpClient,
+  });
+  await templateProvider.sendSms({ to: "+919876543210", otp: "654321", message: "ignored" });
+  assert.equal(calls[1].body.type, "template");
+  assert.equal(calls[1].body.template.name, "otp_verify");
+  assert.equal(calls[1].body.template.components[0].parameters[0].text, "654321");
+
+  const unconfigured = createWhatsAppProvider({ accessToken: "wa-token", phoneNumberId: "" });
+  await assert.rejects(() => unconfigured.sendSms({ to: "+919876543210", message: "x" }), SmsGatewayError);
 });
 
 test("OTP service enforces HMAC binding, cooldown, max attempts, single-use, and concurrency lock", async () => {

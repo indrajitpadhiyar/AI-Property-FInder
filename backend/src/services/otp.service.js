@@ -88,6 +88,7 @@ export function createOtpService({
     try {
       await smsProvider.sendSms({
         to: phone,
+        otp,
         message: `Your LANDHUB verification code is ${otp}. It expires in 5 minutes. Do not share this code.`,
       });
     } catch (error) {
