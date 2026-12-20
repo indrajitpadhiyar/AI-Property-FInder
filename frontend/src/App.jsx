@@ -17,14 +17,40 @@ import Terms from './pages/Terms'
 import { clearStoredToken, fetchCurrentUser, getStoredToken, setStoredToken } from './lib/auth'
 
 const introKey = 'landhub.introShown'
+const savedKey = 'landhub.savedProperties'
+
+function readSavedIds() {
+  try {
+    const raw = window.localStorage.getItem(savedKey)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
 
 export default function App() {
   const [path, setPath] = useState(() => window.location.pathname.replace(/\/$/, '') || '/')
+  const [search, setSearch] = useState(() => window.location.search)
   const [session, setSession] = useState(null)
+  const [savedIds, setSavedIds] = useState(() => readSavedIds())
 
   const navigate = useCallback((url) => {
     window.history.pushState(null, '', url)
     setPath(window.location.pathname.replace(/\/$/, '') || '/')
+    setSearch(window.location.search)
+  }, [])
+
+  const toggleSave = useCallback((id) => {
+    setSavedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      try {
+        window.localStorage.setItem(savedKey, JSON.stringify(next))
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+      return next
+    })
   }, [])
 
   const handleAuthSuccess = useCallback((result) => {
@@ -68,6 +94,7 @@ export default function App() {
   useEffect(() => {
     function syncPath() {
       setPath(window.location.pathname.replace(/\/$/, '') || '/')
+      setSearch(window.location.search)
     }
     window.addEventListener('popstate', syncPath)
     return () => window.removeEventListener('popstate', syncPath)
@@ -146,6 +173,8 @@ export default function App() {
     content = (
       <Properties
         session={session}
+        savedIds={savedIds}
+        onToggleSave={toggleSave}
         onUserUpdate={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
         onNavigateLogin={() => navigate('/login')}
         onNavigateSupport={() => navigate('/support/form')}
@@ -157,9 +186,14 @@ export default function App() {
   if (effectivePath === '/terms-and-conditions') content = <Terms />
   if (effectivePath === '/privacy-policy') content = <LegalNotice />
   if (effectivePath === '/account') {
+    const requestedTab = new URLSearchParams(search).get('tab') || ''
     content = (
       <Account
+        key={requestedTab || 'default'}
+        initialTab={requestedTab}
         session={session}
+        savedIds={savedIds}
+        onToggleSave={toggleSave}
         onUserUpdate={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
         onLogout={handleLogout}
         onNavigateLogin={() => navigate('/login')}
@@ -174,7 +208,13 @@ export default function App() {
 
   return (
     <div onClick={followLink}>
-      <Navbar path={effectivePath} session={session} onLogout={handleLogout} />
+      <Navbar
+        path={effectivePath}
+        search={search}
+        session={session}
+        savedCount={savedIds.length}
+        onLogout={handleLogout}
+      />
       {content}
       {showPageFooter && <Footer isHome={false} />}
     </div>

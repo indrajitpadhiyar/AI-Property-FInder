@@ -8,7 +8,8 @@ const links = [
   ['properties', 'Properties'],
 ]
 
-export default function Navbar({ path, session, onLogout }) {
+export default function Navbar({ path, search = '', session, savedCount = 0, onLogout }) {
+  const isSavedView = path === '/account' && new URLSearchParams(search).get('tab') === 'saved'
   const [sectionId, setActive] = useState(() => {
     const hash = window.location.hash.slice(1)
     return links.some(([id]) => id === hash) ? hash : 'home'
@@ -78,19 +79,48 @@ export default function Navbar({ path, session, onLogout }) {
         </nav>
       </LayoutGroup>
       {session ? (
-        <div ref={menuRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label="Open profile menu"
-            aria-expanded={menuOpen}
-            aria-current={path === '/account' ? 'page' : undefined}
-            className={`flex cursor-pointer items-center gap-2 rounded-full border p-1 pr-2.5 text-xs font-medium transition sm:pr-3 sm:text-sm ${
-              path === '/account'
+        <div className="flex items-center gap-2">
+          <a
+            href="/account?tab=saved"
+            aria-label="Saved properties"
+            title="Saved properties"
+            aria-current={isSavedView ? 'page' : undefined}
+            className={`relative flex size-10 shrink-0 items-center justify-center rounded-full border transition ${
+              isSavedView
                 ? 'border-ink bg-ink text-white shadow-md'
                 : 'border-white/80 bg-white/75 text-ink shadow-xs hover:bg-white'
             }`}
           >
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4.5 fill-none stroke-current"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 20.5s-7.5-4.7-9.5-9A5.4 5.4 0 0 1 12 6.2a5.4 5.4 0 0 1 9.5 5.3c-2 4.3-9.5 9-9.5 9Z" />
+            </svg>
+            {savedCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex min-w-4.5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] leading-4 font-bold text-white shadow-xs">
+                {savedCount > 9 ? '9+' : savedCount}
+              </span>
+            )}
+          </a>
+
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-label="Open profile menu"
+              aria-expanded={menuOpen}
+              aria-current={path === '/account' && !isSavedView ? 'page' : undefined}
+              className={`flex cursor-pointer items-center gap-2 rounded-full border p-1 pr-2.5 text-xs font-medium transition sm:pr-3 sm:text-sm ${
+                path === '/account' && !isSavedView
+                  ? 'border-ink bg-ink text-white shadow-md'
+                  : 'border-white/80 bg-white/75 text-ink shadow-xs hover:bg-white'
+              }`}
+            >
             {session.user.avatar && !avatarFailed ? (
               <img
                 src={session.user.avatar}
@@ -136,7 +166,8 @@ export default function Navbar({ path, session, onLogout }) {
                 Logout
               </button>
             </div>
-          )}
+            )}
+          </div>
         </div>
       ) : (
         <a className="nav-action" href="/login" aria-current={path === '/login' ? 'page' : undefined}>Login</a>

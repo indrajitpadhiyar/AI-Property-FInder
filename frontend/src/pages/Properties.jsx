@@ -1,111 +1,7 @@
 import { useMemo, useState } from 'react'
-import ModernSelect from '../components/ModernSelect'
-import img1 from '../assets/323780.jpg'
-import img2 from '../assets/1643389.jpg'
-import img3 from '../assets/8961065.jpg'
-import img4 from '../assets/living-room.jpg'
-import img5 from '../assets/guide-4231428.jpg'
-import img6 from '../assets/guide-4569338.jpg'
 import MobileVerificationModal from '../components/MobileVerificationModal'
-
-const catalog = [
-  {
-    id: 'lh-101',
-    title: 'Sea-View Sky Residence',
-    location: 'Worli, Mumbai',
-    city: 'Mumbai',
-    category: 'Buy',
-    priceValue: 48500000,
-    priceLabel: '₹4.85 Cr',
-    beds: '3 BHK',
-    area: '1,840 sq.ft',
-    furnishing: 'Semi-Furnished',
-    image: img1,
-    highlights: ['24x7 Security', 'Covered Parking', 'Clubhouse & Pool', 'Sea Facing Balcony'],
-    description:
-      'Spacious high-floor residence overlooking the Arabian Sea with floor-to-ceiling glazing, modular kitchen, and two dedicated parking bays.',
-  },
-  {
-    id: 'lh-102',
-    title: 'Garden Courtyard Villa',
-    location: 'Baner, Pune',
-    city: 'Pune',
-    category: 'Villa',
-    priceValue: 32000000,
-    priceLabel: '₹3.20 Cr',
-    beds: '4 BHK',
-    area: '2,950 sq.ft',
-    furnishing: 'Furnished',
-    image: img2,
-    highlights: ['Private Lawn', 'Solar Backup', 'Gated Community', 'Home Office'],
-    description:
-      'Contemporary independent villa with landscaped private garden, double-height living room, and quick access to Hinjawadi IT Park.',
-  },
-  {
-    id: 'lh-103',
-    title: 'Tech Corridor Smart Flat',
-    location: 'Indiranagar, Bengaluru',
-    city: 'Bengaluru',
-    category: 'Rent',
-    priceValue: 68000,
-    priceLabel: '₹68,000 / mo',
-    beds: '2 BHK',
-    area: '1,260 sq.ft',
-    furnishing: 'Fully Furnished',
-    image: img4,
-    highlights: ['Metro 400m', 'Power Backup', 'Gym Access', 'Pet Friendly'],
-    description:
-      'Bright move-in-ready apartment near 100 Feet Road with smart locks, workspace nook, and quiet tree-lined street views.',
-  },
-  {
-    id: 'lh-104',
-    title: 'Grade-A Business Suite',
-    location: 'Cyber City, Gurugram',
-    city: 'Gurugram',
-    category: 'Commercial',
-    priceValue: 195000,
-    priceLabel: '₹1.95 L / mo',
-    beds: '28 Seats',
-    area: '2,400 sq.ft',
-    furnishing: 'Plug & Play',
-    image: img3,
-    highlights: ['Conference Room', '100% DG Backup', 'LEED Certified', 'Rapid Metro'],
-    description:
-      'Ready-to-move corporate office floor with reception, two glass-partitioned cabins, server room, and pantry.',
-  },
-  {
-    id: 'lh-105',
-    title: 'Lakefront Minimalist Penthouse',
-    location: 'Jubilee Hills, Hyderabad',
-    city: 'Hyderabad',
-    category: 'Buy',
-    priceValue: 56000000,
-    priceLabel: '₹5.60 Cr',
-    beds: '4 BHK',
-    area: '3,420 sq.ft',
-    furnishing: 'Fully Furnished',
-    image: img5,
-    highlights: ['Private Terrace', 'Concierge', 'EV Charging', 'Smart Lighting'],
-    description:
-      'Corner penthouse featuring wraparound deck, Italian marble flooring, private elevator lobby, and panoramic city views.',
-  },
-  {
-    id: 'lh-106',
-    title: 'Sunlit Family Apartment',
-    location: 'SG Highway, Ahmedabad',
-    city: 'Ahmedabad',
-    category: 'Rent',
-    priceValue: 42000,
-    priceLabel: '₹42,000 / mo',
-    beds: '3 BHK',
-    area: '1,680 sq.ft',
-    furnishing: 'Semi-Furnished',
-    image: img6,
-    highlights: ['Kids Play Area', '2 Car Parks', 'Walking Track', '24x7 Water'],
-    description:
-      'Well-ventilated east-facing apartment in a peaceful family society close to top schools, hospitals, and retail.',
-  },
-]
+import ModernSelect from '../components/ModernSelect'
+import { propertyCatalog } from '../data/properties'
 
 const categories = ['All', 'Buy', 'Rent', 'Villa', 'Commercial']
 
@@ -115,18 +11,26 @@ const sortOptions = [
   { value: 'price-desc', label: 'Price: High to Low' },
 ]
 
-export default function Properties({ session, onUserUpdate, onNavigateLogin, onNavigateSupport }) {
+export default function Properties({
+  session,
+  savedIds = [],
+  onToggleSave,
+  onUserUpdate,
+  onNavigateLogin,
+  onNavigateSupport,
+}) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('All')
   const [sortBy, setSortBy] = useState('featured')
-  const [savedIds, setSavedIds] = useState(() => new Set())
   const [selected, setSelected] = useState(null)
   const [phoneModalOpen, setPhoneModalOpen] = useState(false)
   const [phoneReason, setPhoneReason] = useState('')
 
+  const isLoggedIn = Boolean(session?.user)
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const list = catalog.filter((item) => {
+    const list = propertyCatalog.filter((item) => {
       const matchesCat = category === 'All' || item.category === category
       const matchesQuery =
         !q ||
@@ -139,15 +43,6 @@ export default function Properties({ session, onUserUpdate, onNavigateLogin, onN
     if (sortBy === 'price-desc') return [...list].sort((a, b) => b.priceValue - a.priceValue)
     return list
   }, [query, category, sortBy])
-
-  function toggleSave(id) {
-    setSavedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
 
   function requireVerifiedAction(actionLabel) {
     if (!session?.user) {
@@ -236,7 +131,7 @@ export default function Properties({ session, onUserUpdate, onNavigateLogin, onN
               })}
             </div>
             <p className="text-xs font-medium text-ink/60">
-              Showing {filtered.length} of {catalog.length} properties
+              Showing {filtered.length} of {propertyCatalog.length} properties
             </p>
           </div>
         </div>
@@ -260,7 +155,7 @@ export default function Properties({ session, onUserUpdate, onNavigateLogin, onN
         ) : (
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((item) => {
-              const isSaved = savedIds.has(item.id)
+              const isSaved = isLoggedIn && savedIds.includes(item.id)
               return (
                 <article
                   key={item.id}
@@ -276,18 +171,20 @@ export default function Properties({ session, onUserUpdate, onNavigateLogin, onN
                     <span className="absolute top-3.5 left-3.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-ink backdrop-blur-xs">
                       {item.category}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => toggleSave(item.id)}
-                      aria-label={isSaved ? 'Remove from saved' : 'Save property'}
-                      className={`absolute top-3.5 right-3.5 flex size-9 cursor-pointer items-center justify-center rounded-full backdrop-blur-xs transition ${
-                        isSaved ? 'bg-rose-600 text-white' : 'bg-white/90 text-ink hover:bg-white'
-                      }`}
-                    >
-                      <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true">
-                        <path d="M12 20.5s-7.5-4.7-9.5-9A5.4 5.4 0 0 1 12 6.2a5.4 5.4 0 0 1 9.5 5.3c-2 4.3-9.5 9-9.5 9Z" />
-                      </svg>
-                    </button>
+                    {isLoggedIn && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleSave?.(item.id)}
+                        aria-label={isSaved ? 'Remove from saved' : 'Save property'}
+                        className={`absolute top-3.5 right-3.5 flex size-9 cursor-pointer items-center justify-center rounded-full backdrop-blur-xs transition ${
+                          isSaved ? 'bg-rose-600 text-white' : 'bg-white/90 text-ink hover:bg-white'
+                        }`}
+                      >
+                        <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true">
+                          <path d="M12 20.5s-7.5-4.7-9.5-9A5.4 5.4 0 0 1 12 6.2a5.4 5.4 0 0 1 9.5 5.3c-2 4.3-9.5 9-9.5 9Z" />
+                        </svg>
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex flex-1 flex-col justify-between p-5">

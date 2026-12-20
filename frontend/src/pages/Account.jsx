@@ -2,6 +2,7 @@ import Dashboard from './Dashboard'
 import { useState } from 'react'
 import MobileVerificationModal from '../components/MobileVerificationModal'
 import ModernSelect from '../components/ModernSelect'
+import { propertyCatalog } from '../data/properties'
 import {
   changePassword,
   submitIdVerification,
@@ -82,8 +83,18 @@ function SidebarIcon({ id }) {
   }
 }
 
-export default function Account({ session, onUserUpdate, onLogout, onNavigateLogin }) {
-  const [activeTab, setActiveTab] = useState('dashboard')
+export default function Account({
+  initialTab = '',
+  session,
+  savedIds = [],
+  onToggleSave,
+  onUserUpdate,
+  onLogout,
+  onNavigateLogin,
+}) {
+  const [activeTab, setActiveTab] = useState(() =>
+    navItems.some((item) => item.id === initialTab) ? initialTab : 'dashboard'
+  )
   const [username, setUsername] = useState(null)
   const [avatarFailed, setAvatarFailed] = useState(false)
   const [profileStatus, setProfileStatus] = useState('')
@@ -281,10 +292,59 @@ export default function Account({ session, onUserUpdate, onLogout, onNavigateLog
           {activeTab === 'dashboard' && <Dashboard user={user} selectTab={setActiveTab} />}
 
           {activeTab === 'saved' &&
-            renderEmptySection(
-              'Saved Properties',
-              'Properties you bookmark while browsing LandHub will appear here for quick comparison.'
-            )}
+            (savedIds.length === 0 ? (
+              renderEmptySection(
+                'Saved Properties',
+                'Properties you bookmark while browsing LandHub will appear here for quick comparison.',
+                '/properties',
+                'Browse properties'
+              )
+            ) : (
+              <div className="rounded-3xl bg-white p-6 shadow-xl shadow-sky-950/5 sm:p-8">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-2xl font-bold tracking-tight">Saved Properties</h2>
+                    <p className="mt-1 text-sm text-ink/70">
+                      {savedIds.length} saved propert{savedIds.length === 1 ? 'y' : 'ies'}
+                    </p>
+                  </div>
+                  <a
+                    href="/properties"
+                    className="rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-sky-900"
+                  >
+                    Browse more →
+                  </a>
+                </div>
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  {propertyCatalog
+                    .filter((item) => savedIds.includes(item.id))
+                    .map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex flex-col overflow-hidden rounded-2xl border border-ink/10 bg-sky-50/40"
+                      >
+                        <img src={item.image} alt={item.title} className="h-36 w-full object-cover" />
+                        <div className="flex flex-1 flex-col justify-between p-4">
+                          <div>
+                            <p className="text-base font-bold">{item.priceLabel}</p>
+                            <h3 className="mt-0.5 text-sm font-semibold">{item.title}</h3>
+                            <p className="text-xs text-ink/65">
+                              {item.location} • {item.beds}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onToggleSave?.(item.id)}
+                            className="mt-3 w-full cursor-pointer rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+                          >
+                            Remove from saved
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            ))}
 
           {activeTab === 'inquiries' &&
             renderEmptySection(
