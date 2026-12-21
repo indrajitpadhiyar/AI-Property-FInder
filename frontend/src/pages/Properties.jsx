@@ -18,8 +18,9 @@ export default function Properties({
   onUserUpdate,
   onNavigateLogin,
   onNavigateSupport,
+  query = '',
+  onQueryChange,
 }) {
-  const [query, setQuery] = useState('')
   const [category, setCategory] = useState('All')
   const [sortBy, setSortBy] = useState('featured')
   const [selected, setSelected] = useState(null)
@@ -82,35 +83,9 @@ export default function Properties({
           </button>
         </div>
 
-        {/* Search, Filter & Sort Controls */}
-        <div className="mt-8 flex flex-col gap-4 rounded-3xl border border-white bg-white/80 p-4 shadow-lg shadow-sky-950/5 backdrop-blur-md sm:p-5">
+        {/* Filter & Sort Controls */}
+        <div className="mt-8 flex flex-col gap-4 rounded-3xl border border-white bg-white/80 p-4 shadow-lg shadow-sky-950/5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="relative flex min-w-60 flex-1 items-center rounded-2xl border border-ink/15 bg-white px-4 py-3 focus-within:border-sky-700">
-              <svg viewBox="0 0 24 24" className="mr-2.5 size-4 shrink-0 fill-none stroke-ink/50" strokeWidth="2" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-              </svg>
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by city, locality, BHK, or title..."
-                aria-label="Search properties"
-                className="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink/50 focus:outline-none"
-              />
-            </label>
-
-            <ModernSelect
-              value={sortBy}
-              onChange={setSortBy}
-              options={sortOptions}
-              ariaLabel="Sort properties"
-              className="min-w-48"
-              buttonClassName="rounded-2xl border-ink/15"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
               {categories.map((cat) => {
                 const active = category === cat
@@ -130,6 +105,16 @@ export default function Properties({
                 )
               })}
             </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <ModernSelect
+              value={sortBy}
+              onChange={setSortBy}
+              options={sortOptions}
+              ariaLabel="Sort properties"
+              className="min-w-48"
+              buttonClassName="rounded-2xl border-ink/15"
+            />
             <p className="text-xs font-medium text-ink/60">
               Showing {filtered.length} of {propertyCatalog.length} properties
             </p>
@@ -144,7 +129,7 @@ export default function Properties({
             <button
               type="button"
               onClick={() => {
-                setQuery('')
+                onQueryChange?.('')
                 setCategory('All')
               }}
               className="mt-5 cursor-pointer rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-900"
