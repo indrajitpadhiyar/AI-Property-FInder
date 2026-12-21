@@ -147,9 +147,40 @@ export async function submitIdVerification(req, res) {
   res.json({ user: publicUser(req.user), message: "ID submitted for verification." });
 }
 
+const oauthCodeFallback = new Map();
+
+async function storeOAuthExchangeCode(userId) {
+  const code = randomBytes(32).toString("hex");
+  const key = `oauth:exchange:${code}`;
+  try {
+    const redis = getRedisClient();
+    await redis.set(key, userId, "EX", 60);
+    return code;
+  } catch {
+    oauthCodeFallback.set(code, { userId, expiresAt: Date.now() + 60_000 });
+    return code;
+  }
+}
+
+async function consumeOAuthExchangeCode(code) {
+  const key = `oauth:exchange:${code}`;
+  try {
+    const redis = getRedisClient();
+    const userId = await redis.get(key);
+    await redis.del(key);
+    if (userId) return userId;
+  } catch {
+    // Fall through to in-memory fallback when Redis is unavailable.
+  }
+  const entry = oauthCodeFallback.get(code);
+  oauthCodeFallback.delete(code);
+  if (!entry || Date.now() > entry.expiresAt) return null;
+  return entry.userId;
+}
+
 export function googleAuth(req, res) {
   if (!GOOGLE_AUTH_CLIENT_ID || !GOOGLE_AUTH_CLIENT_SECRET) {
-    return res.redirect(`${FRONTEND_URL}/login?error=${encodeURIComponent("Google sign-in is not configured on the server.")}`);
+    return res.redirect(`${FRONTEND_URL}/?error=${encodeURIComponent("Google sign-in is not configured on the server.")}`);
   }
   const state = jwt.sign(
     { nonce: randomBytes(16).toString("hex"), purpose: "google-oauth" },
@@ -169,7 +200,7 @@ export function googleAuth(req, res) {
 
 export async function googleCallback(req, res) {
   const redirectError = (message) =>
-    res.redirect(`${FRONTEND_URL}/login?error=${encodeURIComponent(message)}`);
+    res.redirect(`${FRONTEND_URL}/?error=${encodeURIComponent(message)}`);
 
   if (!GOOGLE_AUTH_CLIENT_ID || !GOOGLE_AUTH_CLIENT_SECRET) {
     return redirectError("Google sign-in is not configured on the server.");
@@ -248,12 +279,10 @@ export async function googleCallback(req, res) {
     const token = signAppToken(user.id);
     setAuthCookie(res, req, token);
 
-    const exchangeCode = randomBytes(32).toString("hex");
-    await getRedisClient().set(`oauth:exchange:${exchangeCode}`, user.id, "EX", 60);
-
-    return res.redirect(`${FRONTEND_URL}/login?code=${encodeURIComponent(exchangeCode)}`);
+    const exchangeCode = await storeOAuthExchangeCode(user.id);
+    return res.redirect(`${FRONTEND_URL}/?code=${encodeURIComponent(exchangeCode)}`);
   } catch (error) {
-    console.error("Google OAuth callback error", error.name);
+    console.error("Google OAuth callback error", error.name, error.message);
     return redirectError("Google sign-in failed. Please try again.");
   }
 }
@@ -263,10 +292,7 @@ export async function exchangeGoogleCode(req, res) {
   if (!/^[a-f0-9]{64}$/.test(code)) {
     return res.status(400).json({ message: "Invalid Google sign-in code." });
   }
-  const redis = getRedisClient();
-  const key = `oauth:exchange:${code}`;
-  const userId = await redis.get(key);
-  await redis.del(key);
+  const userId = await consumeOAuthExchangeCode(code);
 
   if (!userId) {
     return res.status(401).json({ message: "Google sign-in code expired. Please try again." });

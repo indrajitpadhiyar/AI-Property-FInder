@@ -14,6 +14,9 @@ export async function requireAuth(req, res, next) {
   }
   try {
     const payload = jwt.verify(token, JWT_SECRET);
+    if (payload.purpose) {
+      return res.status(401).json({ message: "Invalid authentication token" });
+    }
     const user = await User.findById(payload.sub);
     if (!user) {
       return res.status(401).json({ message: "User no longer exists" });

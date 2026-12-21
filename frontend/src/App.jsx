@@ -14,7 +14,7 @@ import Navbar from './layouts/Navbar'
 import Footer from './layouts/Footer'
 import LegalNotice from './pages/LegalNotice'
 import Terms from './pages/Terms'
-import { clearStoredToken, fetchCurrentUser, getStoredToken, logoutSession, setStoredToken } from './lib/auth'
+import { clearStoredToken, exchangeGoogleCode, fetchCurrentUser, getStoredToken, logoutSession, setStoredToken } from './lib/auth'
 
 const introKey = 'landhub.introShown'
 const savedKey = 'landhub.savedProperties'
@@ -30,9 +30,15 @@ function readSavedIds() {
 }
 
 export default function App() {
-  const [path, setPath] = useState(() => window.location.pathname.replace(/\/$/, '') || '/')
+  const [path, setPath] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('error')) return '/login'
+    return window.location.pathname.replace(/\/$/, '') || '/'
+  })
   const [search, setSearch] = useState(() => window.location.search)
   const [session, setSession] = useState(null)
+  const [oauthCode] = useState(() => new URLSearchParams(window.location.search).get('code') || '')
+  const [oauthError, setOauthError] = useState(() => new URLSearchParams(window.location.search).get('error') || '')
   const [savedIds, setSavedIds] = useState(() => readSavedIds())
 
   const navigate = useCallback((url) => {
@@ -70,6 +76,33 @@ export default function App() {
   }, [navigate])
 
   useEffect(() => {
+    if (oauthError) {
+      window.history.replaceState(null, '', '/login')
+      return
+    }
+    if (oauthCode) {
+      let cancelled = false
+      exchangeGoogleCode(oauthCode)
+        .then((data) => {
+          if (cancelled) return
+          if (data?.token) setStoredToken(data.token)
+          setSession(data)
+          window.history.replaceState(null, '', '/')
+          setPath('/')
+          setSearch('')
+        })
+        .catch((err) => {
+          if (cancelled) return
+          setOauthError(err.message || 'Could not complete Google sign-in.')
+          window.history.replaceState(null, '', '/login')
+          setPath('/login')
+          setSearch('')
+        })
+      return () => {
+        cancelled = true
+      }
+    }
+
     const token = getStoredToken()
     if (!token) return
     let cancelled = false
@@ -83,7 +116,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [oauthCode, oauthError])
 
   function followLink(event) {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -203,7 +236,7 @@ export default function App() {
     )
   }
   if (effectivePath === '/login') {
-    content = <Login onSuccess={handleAuthSuccess} />
+    content = <Login initialError={oauthError} onSuccess={handleAuthSuccess} />
   }
 
   const showPageFooter = effectivePath !== '/' && effectivePath !== '/login'

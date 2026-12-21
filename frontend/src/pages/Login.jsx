@@ -5,10 +5,10 @@ import landhubLogo from '../assets/images/HeroSectionAssets/Screenshot 2026-12-1
 import { apiUrl, exchangeGoogleCode } from '../lib/auth'
 
 
-export default function Login({ onSuccess }) {
+export default function Login({ initialError = '', onSuccess }) {
   const reduced = useReducedMotion()
   const [oauthCode] = useState(() => new URLSearchParams(window.location.search).get('code') || '')
-  const [oauthError] = useState(() => new URLSearchParams(window.location.search).get('error') || '')
+  const [oauthError] = useState(() => initialError || new URLSearchParams(window.location.search).get('error') || '')
 
   const [showPassword, setShowPassword] = useState(false)
   const [pending, setPending] = useState(() => Boolean(oauthCode))
