@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import photo from '../assets/1643389.jpg'
+import { apiUrl } from '../lib/auth'
 
 const field = 'mt-2 block w-full rounded-xl border border-ink/20 bg-white px-4 py-3 text-base font-normal focus:outline-2 focus:outline-sky-700'
 
@@ -13,7 +14,7 @@ export default function SupportPage({ session }) {
     setPending(true)
     setStatus('')
     try {
-      const response = await fetch('/api/support', {
+      const response = await fetch(apiUrl('/api/support'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.fromEntries(new FormData(form))),

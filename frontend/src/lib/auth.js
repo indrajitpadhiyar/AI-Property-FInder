@@ -1,4 +1,9 @@
 const TOKEN_KEY = 'landhub.token'
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
+export function apiUrl(path) {
+  return `${API_BASE_URL}${path}`
+}
 
 export function getStoredToken() {
   try {
@@ -29,7 +34,7 @@ export async function apiRequest(path, { method = 'GET', token, body } = {}) {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), 12000)
   try {
-    const response = await fetch(path, {
+    const response = await fetch(apiUrl(path), {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,

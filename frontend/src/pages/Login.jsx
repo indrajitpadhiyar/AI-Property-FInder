@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import clouds from '../assets/images/HeroSectionAssets/Fluffy Panoramic Cumulus Cloud Cutout.png'
 import landhubLogo from '../assets/images/HeroSectionAssets/Screenshot 2026-12-14 133528.png'
-import { fetchCurrentUser } from '../lib/auth'
+import { apiUrl, fetchCurrentUser } from '../lib/auth'
 
 
 export default function Login({ onSuccess }) {
@@ -60,7 +60,7 @@ export default function Login({ onSuccess }) {
     try {
       const controller = new AbortController()
       const timer = window.setTimeout(() => controller.abort(), 12000)
-      const response = await fetch(registering ? '/api/auth/register' : '/api/auth/login', {
+      const response = await fetch(apiUrl(registering ? '/api/auth/register' : '/api/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.fromEntries(new FormData(form))),
@@ -221,7 +221,7 @@ export default function Login({ onSuccess }) {
           onClick={() => {
             setError('')
             setPending(true)
-            window.location.href = '/api/auth/google'
+            window.location.href = apiUrl('/api/auth/google')
           }}
           className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-300/60 bg-white/50 px-2 text-sm font-medium shadow-xs motion-safe:transition-all hover:bg-white/15 hover:shadow-sm motion-safe:active:scale-[.98] disabled:opacity-70"
         >
