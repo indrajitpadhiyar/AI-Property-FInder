@@ -40,6 +40,7 @@ export default function App() {
   const [oauthCode] = useState(() => new URLSearchParams(window.location.search).get('code') || '')
   const [oauthError, setOauthError] = useState(() => new URLSearchParams(window.location.search).get('error') || '')
   const [savedIds, setSavedIds] = useState(() => readSavedIds())
+  const [propertyQuery, setPropertyQuery] = useState('')
 
   const navigate = useCallback((url) => {
     window.history.pushState(null, '', url)
@@ -213,6 +214,8 @@ export default function App() {
         onUserUpdate={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
         onNavigateLogin={() => navigate('/login')}
         onNavigateSupport={() => navigate('/support/form')}
+        query={propertyQuery}
+        onQueryChange={setPropertyQuery}
       />
     )
   }
@@ -249,6 +252,8 @@ export default function App() {
         session={session}
         savedCount={savedIds.length}
         onLogout={handleLogout}
+        propertyQuery={propertyQuery}
+        onPropertyQueryChange={setPropertyQuery}
       />
       {content}
       {showPageFooter && <Footer isHome={false} />}
