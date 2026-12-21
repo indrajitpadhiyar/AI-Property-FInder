@@ -213,7 +213,6 @@ export default function App() {
         savedIds={savedIds}
         onToggleSave={toggleSave}
         onNavigateLogin={() => navigate('/login')}
-        onNavigatePostProperty={() => navigate('/post-property')}
         onNavigateSupport={() => navigate('/support/form')}
         query={propertyQuery}
         onQueryChange={setPropertyQuery}

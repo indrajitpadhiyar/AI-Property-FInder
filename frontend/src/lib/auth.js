@@ -1,5 +1,11 @@
 const TOKEN_KEY = 'landhub.token'
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+
+export const API_BASE_URL = isLocalHost
+  ? ''
+  : (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
 export function apiUrl(path) {
   return `${API_BASE_URL}${path}`

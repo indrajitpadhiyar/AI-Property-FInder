@@ -17,7 +17,6 @@ export default function Properties({
   savedIds = [],
   onToggleSave,
   onNavigateLogin,
-  onNavigatePostProperty,
   onNavigateSupport,
   query = '',
   onQueryChange,
@@ -94,13 +93,12 @@ export default function Properties({
               Browse verified homes, villas, rentals, and commercial spaces across India.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => (session?.user ? onNavigatePostProperty() : onNavigateLogin())}
+          <a
+            href="/post-property"
             className="cursor-pointer rounded-full bg-[#1d6ef5] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
           >
             + Post Property FREE
-          </button>
+          </a>
         </div>
 
         {/* Filter & Sort Controls */}
