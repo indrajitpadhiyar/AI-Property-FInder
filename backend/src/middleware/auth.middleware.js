@@ -1,13 +1,14 @@
 import jwt from "jsonwebtoken";
 import { JWT_SECRET } from "../env/env.js";
 import User from "../model/user.model.js";
+import { AUTH_COOKIE_NAME, getCookieValue } from "../utils/cookies.js";
 
 export async function requireAuth(req, res, next) {
   const header = req.headers.authorization;
-  if (!header || !header.startsWith("Bearer ")) {
-    return res.status(401).json({ message: "Authentication required" });
-  }
-  const token = header.slice(7).trim();
+  const bearerToken = header && header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  const cookieToken = getCookieValue(req, AUTH_COOKIE_NAME);
+  const token = bearerToken || cookieToken;
+
   if (!token) {
     return res.status(401).json({ message: "Authentication required" });
   }

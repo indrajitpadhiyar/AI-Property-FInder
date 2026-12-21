@@ -2,10 +2,12 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
   changePassword,
+  exchangeGoogleCode,
   getMe,
   googleAuth,
   googleCallback,
   login,
+  logout,
   register,
   submitIdVerification,
   updateMe,
@@ -25,6 +27,8 @@ router.use(
 
 router.post("/register", validateCredentials, validateUsername, register);
 router.post("/login", validateCredentials, login);
+router.post("/logout", logout);
+router.post("/google/exchange", exchangeGoogleCode);
 router.get("/me", requireAuth, getMe);
 router.patch("/me", requireAuth, updateMe);
 router.post("/change-password", requireAuth, changePassword);

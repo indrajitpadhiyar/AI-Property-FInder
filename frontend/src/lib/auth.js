@@ -37,6 +37,7 @@ export async function apiRequest(path, { method = 'GET', token, body } = {}) {
     const response = await fetch(apiUrl(path), {
       method,
       headers,
+      credentials: 'include',
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     })
@@ -59,6 +60,20 @@ export async function apiRequest(path, { method = 'GET', token, body } = {}) {
 
 export function fetchCurrentUser(token) {
   return apiRequest('/api/auth/me', { token })
+}
+
+export function exchangeGoogleCode(code) {
+  return apiRequest('/api/auth/google/exchange', {
+    method: 'POST',
+    body: { code },
+  })
+}
+
+export function logoutSession(token) {
+  return apiRequest('/api/auth/logout', {
+    method: 'POST',
+    token,
+  })
 }
 
 export function updateProfile(token, { username }) {

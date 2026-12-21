@@ -2,14 +2,25 @@ import dotenv from "dotenv";
 dotenv.config();
 
 export const NODE_ENV = process.env.NODE_ENV || "development";
+export const isProduction = NODE_ENV === "production";
 export const port = process.env.PORT || 3000;
 export const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI || "mongodb://localhost:27017/mydatabase";
 export const JWT_SECRET = process.env.JWT_SECRET;
 export const GOOGLE_AUTH_CLIENT_ID = process.env.GOOGLE_AUTH_CLIENT_ID;
 export const GOOGLE_AUTH_CLIENT_SECRET = process.env.GOOGLE_AUTH_CLIENT_SECRET;
-export const FRONTEND_URL = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
+
+export const FRONTEND_URL = (
+  process.env.FRONTEND_URL || (isProduction ? "https://landhub.site" : "http://localhost:5173")
+).replace(/\/$/, "");
+
+export const BACKEND_URL = (
+  process.env.BACKEND_URL ||
+  process.env.RENDER_EXTERNAL_URL ||
+  (isProduction ? "https://ai-property-finderbackend.onrender.com" : `http://localhost:${port}`)
+).replace(/\/$/, "");
+
 export const GOOGLE_CALLBACK_URL =
-  process.env.GOOGLE_CALLBACK_URL || `http://localhost:${port}/api/auth/google/callback`;
+  process.env.GOOGLE_CALLBACK_URL || `${BACKEND_URL}/api/auth/google/callback`;
 
 export const REDIS_URL = process.env.REDIS_URL || "";
 export const OTP_HMAC_SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET || "";

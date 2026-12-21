@@ -1,6 +1,6 @@
 import cors from "cors";
 import express from "express";
-import { FRONTEND_URL, NODE_ENV } from "./src/env/env.js";
+import { FRONTEND_URL, isProduction } from "./src/env/env.js";
 import { errorHandler } from "./src/error/error.handler.js";
 import authRoutes from "./src/routes/auth.routes.js";
 import phoneVerificationRoutes from "./src/routes/phoneVerification.routes.js";
@@ -11,11 +11,16 @@ const app = express();
 app.set("trust proxy", 1);
 
 const allowedOrigins = new Set(
-  [FRONTEND_URL, ...(process.env.CORS_ORIGINS || "").split(",")]
+  [
+    FRONTEND_URL,
+    "https://landhub.site",
+    "https://www.landhub.site",
+    ...(process.env.CORS_ORIGINS || "").split(","),
+  ]
     .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean)
 );
-if (NODE_ENV !== "production") {
+if (!isProduction) {
   allowedOrigins.add("http://localhost:5173");
   allowedOrigins.add("http://127.0.0.1:5173");
 }

@@ -17,6 +17,7 @@ export default function SupportPage({ session }) {
       const response = await fetch(apiUrl('/api/support'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(Object.fromEntries(new FormData(form))),
       })
       if (response.status === 429) return setStatus('Too many requests. Please try again in 15 minutes.')

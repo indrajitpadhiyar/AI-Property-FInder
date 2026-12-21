@@ -2,35 +2,35 @@ import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import clouds from '../assets/images/HeroSectionAssets/Fluffy Panoramic Cumulus Cloud Cutout.png'
 import landhubLogo from '../assets/images/HeroSectionAssets/Screenshot 2026-12-14 133528.png'
-import { apiUrl, fetchCurrentUser } from '../lib/auth'
+import { apiUrl, exchangeGoogleCode } from '../lib/auth'
 
 
 export default function Login({ onSuccess }) {
   const reduced = useReducedMotion()
-  const [oauthToken] = useState(() => new URLSearchParams(window.location.search).get('token') || '')
+  const [oauthCode] = useState(() => new URLSearchParams(window.location.search).get('code') || '')
   const [oauthError] = useState(() => new URLSearchParams(window.location.search).get('error') || '')
 
   const [showPassword, setShowPassword] = useState(false)
-  const [pending, setPending] = useState(() => Boolean(oauthToken))
+  const [pending, setPending] = useState(() => Boolean(oauthCode))
   const [error, setError] = useState(() => oauthError)
 
   const [registering, setRegistering] = useState(false)
   const [created, setCreated] = useState(false)
 
   useEffect(() => {
-    if (!oauthToken && !oauthError) return
+    if (!oauthCode && !oauthError) return
 
-    if (!oauthToken) {
+    if (!oauthCode) {
       window.history.replaceState(null, '', '/login')
       return
     }
 
     let cancelled = false
-    fetchCurrentUser(oauthToken)
+    exchangeGoogleCode(oauthCode)
       .then((data) => {
         if (cancelled) return
         window.history.replaceState(null, '', '/login')
-        onSuccess({ user: data.user, token: oauthToken })
+        onSuccess(data)
       })
       .catch((err) => {
         if (cancelled) return
@@ -41,7 +41,7 @@ export default function Login({ onSuccess }) {
     return () => {
       cancelled = true
     }
-  }, [oauthToken, oauthError, onSuccess])
+  }, [oauthCode, oauthError, onSuccess])
 
   function switchMode(signup) {
     setRegistering(signup)
@@ -63,6 +63,7 @@ export default function Login({ onSuccess }) {
       const response = await fetch(apiUrl(registering ? '/api/auth/register' : '/api/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(Object.fromEntries(new FormData(form))),
         signal: controller.signal,
       })

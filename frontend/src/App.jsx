@@ -14,7 +14,7 @@ import Navbar from './layouts/Navbar'
 import Footer from './layouts/Footer'
 import LegalNotice from './pages/LegalNotice'
 import Terms from './pages/Terms'
-import { clearStoredToken, fetchCurrentUser, getStoredToken, setStoredToken } from './lib/auth'
+import { clearStoredToken, fetchCurrentUser, getStoredToken, logoutSession, setStoredToken } from './lib/auth'
 
 const introKey = 'landhub.introShown'
 const savedKey = 'landhub.savedProperties'
@@ -60,8 +60,10 @@ export default function App() {
   }, [navigate])
 
   const handleLogout = useCallback(() => {
+    const token = getStoredToken()
     clearStoredToken()
     setSession(null)
+    logoutSession(token).catch(() => {})
     if (window.location.pathname.replace(/\/$/, '') === '/account') {
       navigate('/')
     }

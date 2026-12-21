@@ -1,6 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import jwt from "jsonwebtoken";
+import { getRedisClient } from "../config/redis.js";
 import User from "../model/user.model.js";
 import {
   FRONTEND_URL,
@@ -9,6 +10,7 @@ import {
   GOOGLE_CALLBACK_URL,
   JWT_SECRET,
 } from "../env/env.js";
+import { clearAuthCookie, setAuthCookie } from "../utils/cookies.js";
 
 const deriveKey = promisify(scrypt);
 
@@ -70,6 +72,7 @@ export async function register(req, res) {
     authProvider: "local",
   });
   const token = signAppToken(user.id);
+  setAuthCookie(res, req, token);
   res.status(201).json({ user: publicUser(user), token });
 }
 
@@ -81,7 +84,13 @@ export async function login(req, res) {
     return res.status(401).json({ message: "Invalid email or password" });
   }
   const token = signAppToken(user.id);
+  setAuthCookie(res, req, token);
   res.json({ user: publicUser(user), token });
+}
+
+export function logout(req, res) {
+  clearAuthCookie(res, req);
+  res.json({ message: "Logged out" });
 }
 
 export function getMe(req, res) {
@@ -237,9 +246,36 @@ export async function googleCallback(req, res) {
     }
 
     const token = signAppToken(user.id);
-    return res.redirect(`${FRONTEND_URL}/login?token=${encodeURIComponent(token)}`);
+    setAuthCookie(res, req, token);
+
+    const exchangeCode = randomBytes(32).toString("hex");
+    await getRedisClient().set(`oauth:exchange:${exchangeCode}`, user.id, "EX", 60);
+
+    return res.redirect(`${FRONTEND_URL}/login?code=${encodeURIComponent(exchangeCode)}`);
   } catch (error) {
     console.error("Google OAuth callback error", error.name);
     return redirectError("Google sign-in failed. Please try again.");
   }
+}
+
+export async function exchangeGoogleCode(req, res) {
+  const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+  if (!/^[a-f0-9]{64}$/.test(code)) {
+    return res.status(400).json({ message: "Invalid Google sign-in code." });
+  }
+  const redis = getRedisClient();
+  const key = `oauth:exchange:${code}`;
+  const userId = await redis.get(key);
+  await redis.del(key);
+
+  if (!userId) {
+    return res.status(401).json({ message: "Google sign-in code expired. Please try again." });
+  }
+  const user = await User.findById(userId);
+  if (!user) {
+    return res.status(404).json({ message: "User not found." });
+  }
+  const token = signAppToken(user.id);
+  setAuthCookie(res, req, token);
+  return res.json({ user: publicUser(user), token });
 }
