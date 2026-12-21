@@ -146,7 +146,7 @@ export default function Navbar({
                   className="col-start-1 row-start-1 flex min-h-11 min-w-0 items-center justify-between gap-1 self-center"
                 >
                   <LayoutGroup id="navbar-pill">
-                    <nav aria-label="Main" className="flex items-center justify-between text-[clamp(11px,3.4vw,14px)] font-medium max-sm:flex-1 sm:gap-1">
+                    <nav aria-label="Main" className="flex items-center justify-between text-[clamp(11px,3.4vw,14px)] font-medium max-sm:flex-1 sm:mx-auto sm:justify-center sm:gap-1">
                       {links.map(([id, label]) => (
                         <a key={id} href={id === 'support' ? '/support' : id === 'properties' ? '/properties' : `/#${id}`} aria-current={active === id ? 'location' : undefined}
                           className="relative isolate rounded-full px-[1.6vw] py-3 transition-colors hover:bg-white/20 sm:px-4">
