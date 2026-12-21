@@ -351,17 +351,15 @@ export default function Account({
               'My Inquiries',
               'Track your property viewing requests, chat messages, and support inquiries in one place.',
               '/support/form',
-              'Send an inquiry',
-              'sending property inquiries or starting a chat'
+              'Send an inquiry'
             )}
 
           {activeTab === 'properties' &&
             renderEmptySection(
               'My Properties',
               'List your residential or commercial property on LandHub to reach verified buyers and renters.',
-              '/support/form',
-              '+ Post Property FREE',
-              'publishing a property'
+              '/post-property',
+              '+ Post Property FREE'
             )}
 
           {activeTab === 'bids' &&
@@ -378,7 +376,7 @@ export default function Account({
               <div className="rounded-3xl bg-white p-6 shadow-xl shadow-sky-950/5 sm:p-8">
                 <h2 className="text-2xl font-bold tracking-tight">Account Verification</h2>
                 <p className="mt-2 text-sm text-ink/70">
-                  Verify your email, phone number, and government ID for faster property tours and listing approvals.
+                  Verify your email and government ID for faster property tours and listing approvals.
                 </p>
                 <div className="mt-6 flex items-center justify-between rounded-2xl border border-ink/10 p-4">
                   <div>
@@ -388,39 +386,6 @@ export default function Account({
                   <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
                     {isGoogle ? 'Verified via Google' : 'Active'}
                   </span>
-                </div>
-              </div>
-
-              {/* Phone Number Verification */}
-              <div className="rounded-3xl bg-white p-6 shadow-xl shadow-sky-950/5 sm:p-8">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-lg font-bold">Phone Number Verification</h3>
-                    <p className="mt-1 text-sm text-ink/70">
-                      {user.isPhoneVerified
-                        ? `Verified mobile: ${user.phone}${user.phoneVerifiedAt ? ` • Verified on ${new Date(user.phoneVerifiedAt).toLocaleDateString()}` : ''}`
-                        : 'Verify your Indian mobile number (+91) to unlock property publishing, chat, and inquiries.'}
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                      user.isPhoneVerified
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {user.isPhoneVerified ? 'Verified' : 'Not verified'}
-                  </span>
-                </div>
-
-                <div className="mt-5 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => openPhoneModal('')}
-                    className="cursor-pointer rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white transition hover:bg-sky-900"
-                  >
-                    {user.isPhoneVerified ? 'Change Mobile Number' : 'Verify Mobile Number'}
-                  </button>
                 </div>
               </div>
 

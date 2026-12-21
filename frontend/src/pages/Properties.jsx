@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
-import MobileVerificationModal from '../components/MobileVerificationModal'
+import { useEffect, useMemo, useState } from 'react'
+import defaultPropertyImage from '../assets/323780.jpg'
 import ModernSelect from '../components/ModernSelect'
 import { propertyCatalog } from '../data/properties'
+import { apiUrl } from '../lib/auth'
 
 const categories = ['All', 'Buy', 'Rent', 'Villa', 'Commercial']
 
@@ -15,8 +16,8 @@ export default function Properties({
   session,
   savedIds = [],
   onToggleSave,
-  onUserUpdate,
   onNavigateLogin,
+  onNavigatePostProperty,
   onNavigateSupport,
   query = '',
   onQueryChange,
@@ -24,14 +25,38 @@ export default function Properties({
   const [category, setCategory] = useState('All')
   const [sortBy, setSortBy] = useState('featured')
   const [selected, setSelected] = useState(null)
-  const [phoneModalOpen, setPhoneModalOpen] = useState(false)
-  const [phoneReason, setPhoneReason] = useState('')
+  const [remoteProperties, setRemoteProperties] = useState([])
 
   const isLoggedIn = Boolean(session?.user)
 
+  useEffect(() => {
+    let cancelled = false
+    fetch(apiUrl('/api/properties'))
+      .then((res) => (res.ok ? res.json() : { properties: [] }))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.properties)) {
+          setRemoteProperties(
+            data.properties.map((item) => ({
+              ...item,
+              image: item.model3d?.previewPhotos?.[0] || item.image || defaultPropertyImage,
+            }))
+          )
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const allProperties = useMemo(
+    () => [...remoteProperties, ...propertyCatalog],
+    [remoteProperties]
+  )
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const list = propertyCatalog.filter((item) => {
+    const list = allProperties.filter((item) => {
       const matchesCat = category === 'All' || item.category === category
       const matchesQuery =
         !q ||
@@ -43,16 +68,11 @@ export default function Properties({
     if (sortBy === 'price-asc') return [...list].sort((a, b) => a.priceValue - b.priceValue)
     if (sortBy === 'price-desc') return [...list].sort((a, b) => b.priceValue - a.priceValue)
     return list
-  }, [query, category, sortBy])
+  }, [allProperties, query, category, sortBy])
 
-  function requireVerifiedAction(actionLabel) {
+  function handleInquiry() {
     if (!session?.user) {
       onNavigateLogin()
-      return
-    }
-    if (!session.user.isPhoneVerified) {
-      setPhoneReason(`Verify your mobile number before ${actionLabel}.`)
-      setPhoneModalOpen(true)
       return
     }
     onNavigateSupport()
@@ -76,7 +96,7 @@ export default function Properties({
           </div>
           <button
             type="button"
-            onClick={() => requireVerifiedAction('publishing a property')}
+            onClick={() => (session?.user ? onNavigatePostProperty() : onNavigateLogin())}
             className="cursor-pointer rounded-full bg-[#1d6ef5] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
           >
             + Post Property FREE
@@ -116,7 +136,7 @@ export default function Properties({
               buttonClassName="rounded-2xl border-ink/15"
             />
             <p className="text-xs font-medium text-ink/60">
-              Showing {filtered.length} of {propertyCatalog.length} properties
+              Showing {filtered.length} of {allProperties.length} properties
             </p>
           </div>
         </div>
@@ -153,9 +173,16 @@ export default function Properties({
                       loading="lazy"
                       className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                     />
-                    <span className="absolute top-3.5 left-3.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-ink backdrop-blur-xs">
-                      {item.category}
-                    </span>
+                    <div className="absolute top-3.5 left-3.5 flex flex-wrap gap-1.5">
+                      <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-ink backdrop-blur-xs">
+                        {item.category}
+                      </span>
+                      {item.model3d?.enabled && (
+                        <span className="rounded-full bg-ink/90 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+                          3D Model ({item.model3d.photoCount} angles)
+                        </span>
+                      )}
+                    </div>
                     {isLoggedIn && (
                       <button
                         type="button"
@@ -200,7 +227,7 @@ export default function Properties({
                       </button>
                       <button
                         type="button"
-                        onClick={() => requireVerifiedAction('sending a property inquiry')}
+                        onClick={handleInquiry}
                         className="flex-1 cursor-pointer rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-900"
                       >
                         Inquire ↗
@@ -263,7 +290,7 @@ export default function Properties({
                   type="button"
                   onClick={() => {
                     setSelected(null)
-                    requireVerifiedAction('sending a property inquiry')
+                    handleInquiry()
                   }}
                   className="flex-1 cursor-pointer rounded-full bg-[#1d6ef5] px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
                 >
@@ -280,16 +307,6 @@ export default function Properties({
             </div>
           </div>
         </div>
-      )}
-
-      {phoneModalOpen && session?.token && (
-        <MobileVerificationModal
-          open
-          onClose={() => setPhoneModalOpen(false)}
-          token={session.token}
-          reason={phoneReason}
-          onVerified={(updatedUser) => onUserUpdate(updatedUser)}
-        />
       )}
     </main>
   )

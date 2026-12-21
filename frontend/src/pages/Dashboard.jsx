@@ -38,8 +38,8 @@ function Badge({ name }) {
 export default function Dashboard({ user, selectTab }) {
   const google = user.authProvider === 'google'
   const actions = [
-    ['plus', 'Post a Property', '/support/form'],
-    ['search', 'Browse Properties', '/#services'],
+    ['plus', 'Post a Property', '/post-property'],
+    ['search', 'Browse Properties', '/properties'],
     ['layers', 'Manage My Properties'],
   ]
   return (
@@ -51,7 +51,7 @@ export default function Dashboard({ user, selectTab }) {
           <h1 className="my-1 text-3xl font-bold tracking-tight xl:text-4xl">{user.username}</h1>
           <p className="text-slate-600">{user.email}</p>
         </div>
-        <a href="/support/form" className="rounded-full bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700">+ Post Property FREE</a>
+        <a href="/post-property" className="rounded-full bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700">+ Post Property FREE</a>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">

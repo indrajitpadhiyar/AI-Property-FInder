@@ -6,6 +6,7 @@ import Intro from './components/Intro/Intro'
 import Account from './pages/Account'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import PostProperty from './pages/PostProperty'
 import Properties from './pages/Properties'
 import SupportPage from './pages/SupportPage'
 import SupportGuide from './pages/SupportGuide'
@@ -211,11 +212,20 @@ export default function App() {
         session={session}
         savedIds={savedIds}
         onToggleSave={toggleSave}
-        onUserUpdate={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
         onNavigateLogin={() => navigate('/login')}
+        onNavigatePostProperty={() => navigate('/post-property')}
         onNavigateSupport={() => navigate('/support/form')}
         query={propertyQuery}
         onQueryChange={setPropertyQuery}
+      />
+    )
+  }
+  if (effectivePath === '/post-property') {
+    content = (
+      <PostProperty
+        session={session}
+        onNavigateLogin={() => navigate('/login')}
+        onNavigateProperties={() => navigate('/properties')}
       />
     )
   }
