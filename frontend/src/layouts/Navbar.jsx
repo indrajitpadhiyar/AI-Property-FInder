@@ -93,9 +93,7 @@ export default function Navbar({
     <header ref={searchRef} className="fixed inset-x-0 top-3 z-50 mx-auto flex w-[94%] max-w-5xl items-center gap-2 text-ink sm:top-5">
       <LayoutGroup id="navbar-shell">
         <motion.div
-          layout
-          transition={morph}
-          className={`relative overflow-hidden rounded-full border ${shellClass} ${
+          className={`relative overflow-hidden rounded-full border transition-[width,height,padding,flex-basis] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shellClass} ${
             activeSearchOpen
               ? 'flex h-[52px] shrink-0 items-center px-5 sm:h-[58px] sm:px-6'
               : 'min-w-0 flex-1 p-1.5 sm:p-2 sm:pl-6'
@@ -103,8 +101,6 @@ export default function Navbar({
         >
           <div className="flex items-center gap-1">
             <motion.a
-              layout="position"
-              transition={morph}
               href="/#home"
               aria-label="LANDHUB home"
               className={`shrink-0 text-2xl font-black tracking-[-0.09em] [-webkit-text-stroke:1px] ${
@@ -241,8 +237,7 @@ export default function Navbar({
 
         {isProperties && (
           <motion.div
-            layout
-            transition={morph}
+            transition={fade}
             className={`relative overflow-hidden rounded-full border ${
               activeSearchOpen
                 ? `flex h-[52px] min-w-0 flex-1 items-center sm:h-[58px] ${shellClass}`
