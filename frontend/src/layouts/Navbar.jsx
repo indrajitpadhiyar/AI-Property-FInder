@@ -95,9 +95,9 @@ export default function Navbar({
         <motion.div
           layout
           transition={morph}
-          className={`relative overflow-hidden rounded-full border ${shellClass} ${
+          className={`relative rounded-full border ${shellClass} ${
             activeSearchOpen
-              ? 'flex h-[52px] shrink-0 items-center px-5 sm:h-[58px] sm:px-6'
+              ? 'flex h-[52px] shrink-0 items-center overflow-hidden px-5 sm:h-[58px] sm:px-6'
               : 'min-w-0 flex-1 p-1.5 sm:p-2 sm:pl-6'
           }`}
         >

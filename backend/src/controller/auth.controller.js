@@ -65,8 +65,25 @@ async function createUniqueUsername(rawName, email) {
 
 export async function register(req, res) {
   const { username, email, password } = req.body;
+  const trimmedUsername = username.trim();
+
+  const existingByEmail = await User.findOne({ email }).select("+password");
+  if (existingByEmail) {
+    if (existingByEmail.authProvider === "google" && !existingByEmail.password) {
+      return res.status(409).json({
+        message: "This email is already registered with Google. Click 'Continue with Google' to sign in.",
+      });
+    }
+    return res.status(409).json({ message: "An account with this email already exists. Please sign in." });
+  }
+
+  const existingByUsername = await User.exists({ username: trimmedUsername });
+  if (existingByUsername) {
+    return res.status(409).json({ message: "This username is already taken. Please choose another one." });
+  }
+
   const user = await User.create({
-    username: username.trim(),
+    username: trimmedUsername,
     email,
     password: await hashPassword(password),
     authProvider: "local",
@@ -79,6 +96,11 @@ export async function register(req, res) {
 export async function login(req, res) {
   const { email, password } = req.body;
   const user = await User.findOne({ email }).select("+password");
+  if (user && user.authProvider === "google" && !user.password) {
+    return res.status(401).json({
+      message: "This account uses Google Sign-In. Click 'Continue with Google' below.",
+    });
+  }
   const valid = await verifyPassword(password, user?.password);
   if (!user || !valid) {
     return res.status(401).json({ message: "Invalid email or password" });
