@@ -1,12 +1,9 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Aurora Villa | EstateAI</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --ivory: #f4f1ea;
@@ -29,7 +26,7 @@
         radial-gradient(circle at 92% 18%, rgba(22, 140, 122, 0.08), transparent 26rem),
         var(--ivory);
       color: var(--navy);
-      font-family: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: Arial, Helvetica, sans-serif;
       line-height: 1.5;
     }
 
@@ -38,79 +35,67 @@
     button { cursor: pointer; }
     img { display: block; max-width: 100%; }
 
-    .container { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .container { width: min(1400px, calc(100% - 48px)); margin: 0 auto; }
 
     /* Navigation */
     .site-nav {
       position: sticky;
       top: 0;
       z-index: 50;
-      background: rgba(244, 241, 234, 0.82);
-      backdrop-filter: blur(18px);
-      border-bottom: 1px solid var(--line);
+      padding: 20px 0 0;
+      background: transparent;
+      backdrop-filter: none;
+      border-bottom: 0;
     }
-    .nav-inner {
-      height: 76px;
+    .nav-shell {
+      width: min(1400px, calc(100% - 48px));
+      margin: 0 auto;
+      min-height: 64px;
+      padding: 8px 8px 8px 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.6);
+      background: linear-gradient(135deg, rgba(255,255,255,0.65), rgba(255,255,255,0.35));
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.6), inset 0 -1px 4px rgba(255,255,255,0.33), 0 8px 30px rgba(8,21,34,0.1);
+      backdrop-filter: blur(24px) saturate(180%);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 24px;
+      gap: 12px;
+      color: #071C34;
     }
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      letter-spacing: -0.04em;
-      font-size: 21px;
+      gap: 0;
+      font-weight: 900;
+      letter-spacing: -0.09em;
+      font-size: 30px;
+      line-height: 1;
+      -webkit-text-stroke: 1px #071C34;
+      color: #071C34;
     }
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 12px;
-      display: grid;
-      place-items: center;
-      background: var(--navy);
-      color: var(--gold);
-      font-family: "Playfair Display", Georgia, serif;
-      font-size: 19px;
-    }
-    .nav-links { display: flex; align-items: center; gap: 30px; color: var(--muted); font-size: 14px; font-weight: 600; }
-    .nav-links a { transition: color 0.2s ease; }
-    .nav-links a:hover { color: var(--navy); }
-    .nav-actions { display: flex; align-items: center; gap: 10px; }
-    .icon-btn {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      border: 1px solid var(--line);
-      background: rgba(255, 255, 255, 0.68);
-      color: var(--navy);
-      transition: transform 0.2s ease, background 0.2s ease;
-    }
-    .icon-btn:hover { transform: translateY(-2px); background: white; }
-    .btn {
-      border: 0;
+    .brand-mark { display: none; }
+    .nav-links { display: flex; align-items: center; gap: 4px; color: #071C34; font-size: 14px; font-weight: 500; }
+    .nav-links a { padding: 12px 16px; border-radius: 999px; transition: background 0.2s ease; }
+    .nav-links a:hover { background: rgba(255,255,255,0.2); }
+    .nav-links a.active { border: 1px solid rgba(255,255,255,0.75); background: rgba(255,255,255,0.55); box-shadow: inset 0 1px 4px #fff, 0 3px 10px rgba(8,21,34,0.13); backdrop-filter: blur(16px); }
+    .nav-action {
       border-radius: 999px;
-      padding: 12px 20px;
-      font-weight: 700;
+      padding: 10px 20px;
+      font-weight: 600;
       font-size: 14px;
-      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
+      border: 1px solid rgba(255,255,255,0.8);
+      background: rgba(255,255,255,0.75);
+      color: #071C34;
+      box-shadow: 0 1px 2px rgba(8,21,34,0.06);
+      transition: background 0.2s ease;
+      white-space: nowrap;
     }
-    .btn:hover { transform: translateY(-2px); }
-    .btn-primary { background: var(--navy); color: white; box-shadow: 0 10px 24px rgba(22, 32, 43, 0.18); }
-    .btn-gold { background: var(--gold); color: #201704; }
-    .btn-outline { background: transparent; color: var(--navy); border: 1px solid var(--line); }
-    .btn-teal { background: var(--teal); color: white; }
+    .nav-action:hover { background: #fff; transform: none; }
+    .nav-actions, .icon-btn { display: none; }
 
     /* Header */
-    .property-header { padding: 44px 0 26px; }
+    .property-header { padding: 48px 0 28px; }
     .breadcrumb { color: var(--muted); font-size: 13px; font-weight: 600; }
     .breadcrumb span { margin: 0 8px; opacity: 0.45; }
     .status-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
@@ -124,11 +109,12 @@
     }
     .pill.ai { color: var(--teal); border-color: rgba(22, 140, 122, 0.28); background: rgba(22, 140, 122, 0.09); }
     h1 {
-      font-family: "Playfair Display", Georgia, serif;
-      font-size: clamp(50px, 7vw, 88px);
-      letter-spacing: -0.045em;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: clamp(42px, 5.2vw, 76px);
+      letter-spacing: -0.06em;
       line-height: 0.98;
       margin: 16px 0 10px;
+      font-weight: 700;
     }
     .tagline { color: var(--muted); font-size: 19px; margin: 0; }
     .location { display: flex; align-items: center; gap: 7px; margin-top: 12px; color: var(--muted); font-size: 14px; }
@@ -141,7 +127,7 @@
       flex-wrap: wrap;
     }
     .price-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.16em; font-weight: 700; }
-    .price { font-family: "Playfair Display", Georgia, serif; font-size: 40px; margin-top: 4px; }
+    .price { font-family: Arial, Helvetica, sans-serif; font-size: clamp(32px, 3vw, 44px); margin-top: 4px; font-weight: 700; letter-spacing: -0.04em; }
     .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
     /* Viewer */
@@ -170,7 +156,7 @@
       transition: 0.2s ease;
     }
     .tab.active { background: var(--navy); color: white; }
-    .viewer { height: 540px; position: relative; overflow: hidden; }
+    .viewer { height: clamp(420px, 52vw, 700px); min-height: 420px; position: relative; overflow: hidden; }
     .viewer-panel { display: none; width: 100%; height: 100%; }
     .viewer-panel.active { display: block; }
     .photo-stage { height: 100%; position: relative; background: #d8d4cc; }
@@ -313,13 +299,13 @@
     .blueprint svg { width: min(100%, 820px); height: 100%; }
     .bp-room { fill: rgba(255, 255, 255, 0.52); stroke: #285f82; stroke-width: 2.5; }
     .bp-wall { stroke: #1d4f70; stroke-width: 6; stroke-linecap: square; fill: none; }
-    .bp-label { fill: #173e57; font-family: "DM Sans", sans-serif; font-size: 14px; font-weight: 700; text-anchor: middle; }
-    .bp-sub { fill: #56768b; font-family: "DM Sans", sans-serif; font-size: 10px; text-anchor: middle; }
+    .bp-label { fill: #173e57; font-family: Arial, Helvetica, sans-serif; font-size: 14px; font-weight: 700; text-anchor: middle; }
+    .bp-sub { fill: #56768b; font-family: Arial, Helvetica, sans-serif; font-size: 10px; text-anchor: middle; }
     .bp-dim-card { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
     .dim-card { background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(29, 79, 112, 0.18); border-radius: 999px; padding: 7px 12px; font-size: 11px; font-weight: 700; color: #214e69; }
 
     /* Layout */
-    .content-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 0.9fr); gap: 26px; align-items: start; margin: 28px 0 70px; }
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(320px, 0.95fr); gap: 28px; align-items: start; margin: 28px 0 72px; }
     .card {
       background: rgba(255, 253, 249, 0.86);
       border: 1px solid rgba(255, 255, 255, 0.92);
@@ -328,18 +314,18 @@
       padding: 28px;
       margin-bottom: 20px;
     }
-    .card h2 { font-family: "Playfair Display", Georgia, serif; font-size: 28px; margin: 0 0 20px; letter-spacing: -0.02em; }
+    .card h2 { font-family: Arial, Helvetica, sans-serif; font-size: clamp(24px, 2.2vw, 32px); margin: 0 0 20px; letter-spacing: -0.03em; font-weight: 700; }
     .card h3 { margin: 0; font-size: 16px; }
     .muted { color: var(--muted); }
 
     .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
     .stat { background: #f8f5ef; border: 1px solid var(--line); border-radius: 18px; padding: 18px 14px; }
-    .stat strong { display: block; font-family: "Playfair Display", Georgia, serif; font-size: 30px; margin-bottom: 2px; }
+    .stat strong { display: block; font-family: Arial, Helvetica, sans-serif; font-size: clamp(24px, 2.2vw, 34px); margin-bottom: 2px; font-weight: 700; letter-spacing: -0.03em; }
     .stat span { color: var(--muted); font-size: 12px; font-weight: 600; }
 
     .ai-panel { background: linear-gradient(135deg, rgba(22, 140, 122, 0.12), rgba(255, 255, 255, 0.8)); border-color: rgba(22, 140, 122, 0.18); }
     .ai-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-    .ai-score { font-family: "Playfair Display", Georgia, serif; font-size: 38px; color: var(--teal); }
+    .ai-score { font-family: Arial, Helvetica, sans-serif; font-size: clamp(30px, 2.8vw, 42px); color: var(--teal); font-weight: 700; letter-spacing: -0.03em; }
     .match-track { height: 10px; border-radius: 999px; background: rgba(22, 32, 43, 0.1); overflow: hidden; margin-top: 16px; }
     .match-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--teal), #42c2a8); transition: width 1.5s cubic-bezier(0.22, 1, 0.36, 1); }
 
@@ -355,7 +341,7 @@
 
     .score-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
     .score { text-align: center; border: 1px solid var(--line); border-radius: 18px; padding: 16px 8px; background: #f8f5ef; }
-    .score strong { display: block; font-family: "Playfair Display", Georgia, serif; font-size: 28px; }
+    .score strong { display: block; font-family: Arial, Helvetica, sans-serif; font-size: clamp(22px, 2vw, 30px); font-weight: 700; letter-spacing: -0.03em; }
     .score span { font-size: 11px; color: var(--muted); font-weight: 700; }
     .nearby { margin-top: 22px; display: grid; gap: 10px; }
     .nearby-row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 14px; background: #f8f5ef; border-radius: 14px; font-size: 14px; }
@@ -391,21 +377,31 @@
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
     @media (max-width: 900px) {
-      .nav-links { display: none; }
       .content-grid { grid-template-columns: 1fr; }
       .sidebar { position: static; }
-      .viewer { height: 460px; }
+      .viewer { height: min(62vw, 520px); min-height: 340px; }
       .stat-grid, .score-grid { grid-template-columns: repeat(2, 1fr); }
+      .nav-shell { padding-left: 14px; }
+      .brand { font-size: 24px; }
+      .content-grid { gap: 20px; margin: 24px 0 48px; }
+      .card { padding: 22px; }
+    }
+
+    @media (min-width: 1400px) {
+      .viewer { height: min(58vh, 760px); }
+      .content-grid { gap: 32px; }
     }
 
     @media (max-width: 620px) {
-      .container { width: min(100% - 24px, 1180px); }
-      .nav-inner { height: 68px; }
-      .brand { font-size: 18px; }
-      .nav-actions .btn-outline { display: none; }
+      .container { width: min(100% - 24px, 1400px); }
+      .nav-shell { min-height: 58px; padding: 6px; gap: 6px; }
+      .brand { display: none; }
+      .nav-links { flex: 1; justify-content: space-between; gap: 0; font-size: 12px; }
+      .nav-links a { padding: 10px 8px; }
+      .nav-action { padding: 10px 14px; font-size: 12px; }
       .property-header { padding-top: 30px; }
       h1 { font-size: 52px; }
-      .viewer { height: 360px; }
+      .viewer { height: 72vw; min-height: 280px; }
       .thumb-strip { grid-template-columns: repeat(3, 1fr); }
       .thumb:nth-child(n + 4) { display: none; }
       .viewer-tabs { overflow-x: auto; }
@@ -419,23 +415,18 @@
   </style>
 </head>
 <body>
-  <nav class="site-nav">
-    <div class="container nav-inner">
-      <a class="brand" href="/"><span class="brand-mark">E</span>EstateAI</a>
-      <div class="nav-links">
-        <a href="/">Home</a>
-        <a href="/properties">Properties</a>
-        <a href="/#how-it-works">How it works</a>
-        <a href="/#agents">Agents</a>
-      </div>
-      <div class="nav-actions">
-        <button class="icon-btn" id="navSave" aria-label="Save property">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5s-7.5-4.7-9.5-9A5.4 5.4 0 0 1 12 6.2a5.4 5.4 0 0 1 9.5 5.3c-2 4.3-9.5 9-9.5 9Z"/></svg>
-        </button>
-        <a class="btn btn-primary" href="/properties">All properties</a>
-      </div>
+  <header class="site-nav" aria-label="Main navigation">
+    <div class="nav-shell">
+      <a class="brand" href="/#home" aria-label="LANDHUB home">LANDHUB</a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="/#home">Home</a>
+        <a href="/#services">Services</a>
+        <a href="/support">Support</a>
+        <a class="active" href="/properties" aria-current="page">Properties</a>
+      </nav>
+      <a class="nav-action" href="/login">Login</a>
     </div>
-  </nav>
+  </header>
 
   <main>
     <header class="container property-header">
@@ -494,10 +485,10 @@
                 </div>
               </div>
               <div class="controls3d">
-                <button class="control" id="rotateLeft" aria-label="Rotate left">↶</button>
-                <button class="control" id="rotateRight" aria-label="Rotate right">↷</button>
+                <button class="control" id="rotateLeft" aria-label="Rotate left">â†¶</button>
+                <button class="control" id="rotateRight" aria-label="Rotate right">â†·</button>
                 <button class="control" id="zoomIn" aria-label="Zoom in">+</button>
-                <button class="control" id="zoomOut" aria-label="Zoom out">−</button>
+                <button class="control" id="zoomOut" aria-label="Zoom out">âˆ’</button>
               </div>
             </div>
           </div>
@@ -513,16 +504,16 @@
                 <rect class="bp-room" x="740" y="40" width="120" height="300" rx="8" />
                 <path class="bp-wall" d="M40 40H860V340H40Z" />
                 <path class="bp-wall" d="M340 40V340M560 40V340M740 40V340M40 180H340M340 180H560M560 180H740" />
-                <text class="bp-label" x="190" y="154">Great room</text><text class="bp-sub" x="190" y="174">24' × 19'</text>
-                <text class="bp-label" x="435" y="109">Kitchen</text><text class="bp-sub" x="435" y="129">18' × 15'</text>
-                <text class="bp-label" x="635" y="109">Dining</text><text class="bp-sub" x="635" y="129">16' × 14'</text>
-                <text class="bp-label" x="450" y="258">Primary suite</text><text class="bp-sub" x="450" y="278">22' × 17'</text>
-                <text class="bp-label" x="650" y="258">Bath</text><text class="bp-sub" x="650" y="278">12' × 10'</text>
-                <text class="bp-label" x="800" y="188" transform="rotate(90 800 188)">Terrace</text><text class="bp-sub" x="800" y="208" transform="rotate(90 800 208)">38' × 16'</text>
+                <text class="bp-label" x="190" y="154">Great room</text><text class="bp-sub" x="190" y="174">24' Ã— 19'</text>
+                <text class="bp-label" x="435" y="109">Kitchen</text><text class="bp-sub" x="435" y="129">18' Ã— 15'</text>
+                <text class="bp-label" x="635" y="109">Dining</text><text class="bp-sub" x="635" y="129">16' Ã— 14'</text>
+                <text class="bp-label" x="450" y="258">Primary suite</text><text class="bp-sub" x="450" y="278">22' Ã— 17'</text>
+                <text class="bp-label" x="650" y="258">Bath</text><text class="bp-sub" x="650" y="278">12' Ã— 10'</text>
+                <text class="bp-label" x="800" y="188" transform="rotate(90 800 188)">Terrace</text><text class="bp-sub" x="800" y="208" transform="rotate(90 800 208)">38' Ã— 16'</text>
               </svg>
               <div class="bp-dim-card">
-                <span class="dim-card">Great room 24' × 19'</span><span class="dim-card">Kitchen 18' × 15'</span>
-                <span class="dim-card">Primary suite 22' × 17'</span><span class="dim-card">Terrace 38' × 16'</span>
+                <span class="dim-card">Great room 24' Ã— 19'</span><span class="dim-card">Kitchen 18' Ã— 15'</span>
+                <span class="dim-card">Primary suite 22' Ã— 17'</span><span class="dim-card">Terrace 38' Ã— 16'</span>
               </div>
             </div>
           </div>
@@ -556,28 +547,28 @@
           <h2>About this home</h2>
           <p class="about-text">A sculptural modern residence, Aurora Villa is shaped around glass walls, an infinity pool, and terraced gardens that frame the city below. Inside, a private cinema, wellness studio, chef's kitchen, and guest suite create a calm, resort-like everyday experience. Smart-home automation quietly connects the entire property.</p>
           <div class="feature-grid">
-            <div class="feature"><span class="check">✓</span>Infinity pool</div>
-            <div class="feature"><span class="check">✓</span>Private cinema</div>
-            <div class="feature"><span class="check">✓</span>Chef's kitchen</div>
-            <div class="feature"><span class="check">✓</span>Wellness studio</div>
-            <div class="feature"><span class="check">✓</span>Smart-home automation</div>
-            <div class="feature"><span class="check">✓</span>4-car garage</div>
-            <div class="feature"><span class="check">✓</span>Guest house</div>
-            <div class="feature"><span class="check">✓</span>City and canyon views</div>
+            <div class="feature"><span class="check">âœ“</span>Infinity pool</div>
+            <div class="feature"><span class="check">âœ“</span>Private cinema</div>
+            <div class="feature"><span class="check">âœ“</span>Chef's kitchen</div>
+            <div class="feature"><span class="check">âœ“</span>Wellness studio</div>
+            <div class="feature"><span class="check">âœ“</span>Smart-home automation</div>
+            <div class="feature"><span class="check">âœ“</span>4-car garage</div>
+            <div class="feature"><span class="check">âœ“</span>Guest house</div>
+            <div class="feature"><span class="check">âœ“</span>City and canyon views</div>
           </div>
         </section>
 
         <section class="card">
-          <h2>Floor plan · Main level</h2>
+          <h2>Floor plan Â· Main level</h2>
           <table class="room-table">
             <thead><tr><th>Room</th><th>Dimensions</th></tr></thead>
             <tbody>
-              <tr><td>Great room</td><td>24' × 19'</td></tr>
-              <tr><td>Chef's kitchen</td><td>18' × 15'</td></tr>
-              <tr><td>Primary suite</td><td>22' × 17'</td></tr>
-              <tr><td>Dining</td><td>16' × 14'</td></tr>
-              <tr><td>Terrace</td><td>38' × 16'</td></tr>
-              <tr><td>Garage</td><td>24' × 22'</td></tr>
+              <tr><td>Great room</td><td>24' Ã— 19'</td></tr>
+              <tr><td>Chef's kitchen</td><td>18' Ã— 15'</td></tr>
+              <tr><td>Primary suite</td><td>22' Ã— 17'</td></tr>
+              <tr><td>Dining</td><td>16' Ã— 14'</td></tr>
+              <tr><td>Terrace</td><td>38' Ã— 16'</td></tr>
+              <tr><td>Garage</td><td>24' Ã— 22'</td></tr>
             </tbody>
           </table>
         </section>
@@ -621,8 +612,8 @@
 
   <footer>
     <div class="container footer-inner">
-      <div><strong>EstateAI</strong> — intelligent property discovery.</div>
-      <div>Demo experience · Photography via Unsplash · Illustrative property data</div>
+      <div><strong>EstateAI</strong> â€” intelligent property discovery.</div>
+      <div>Demo experience Â· Photography via Unsplash Â· Illustrative property data</div>
     </div>
   </footer>
 
@@ -633,7 +624,7 @@
       { src: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1800&q=85', caption: 'Hillside exterior at golden hour' },
       { src: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1800&q=85', caption: 'Sunlit great room' },
       { src: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1800&q=85', caption: 'Modern facade and entry' },
-      { src: 'https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1800&q=85', caption: 'Chef’s kitchen' },
+      { src: 'https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1800&q=85', caption: 'Chefâ€™s kitchen' },
       { src: 'https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1800&q=85', caption: 'Primary suite' },
       { src: 'https://images.unsplash.com/photo-1600566752355-35792bedcfea?auto=format&fit=crop&w=1800&q=85', caption: 'Resort-style terrace' },
     ];
@@ -709,18 +700,17 @@
       toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
     }
     let saved = false;
-    document.querySelectorAll('.save-btn, #navSave').forEach(button => {
+    document.querySelectorAll('.save-btn').forEach(button => {
       button.addEventListener('click', () => {
         saved = !saved;
         document.querySelectorAll('.save-btn').forEach(b => {
           b.textContent = saved ? 'Saved ♥' : 'Save';
           b.style.color = saved ? '#b33252' : '';
         });
-        document.getElementById('navSave').style.color = saved ? '#b33252' : '';
         showToast(saved ? 'Aurora Villa saved to your collection.' : 'Aurora Villa removed from saved.');
       });
     });
-    document.querySelectorAll('.tour-btn').forEach(button => button.addEventListener('click', () => showToast('Tour request sent — Elena will contact you shortly.')));
+    document.querySelectorAll('.tour-btn').forEach(button => button.addEventListener('click', () => showToast('Tour request sent â€” Elena will contact you shortly.')));
     document.getElementById('exportBtn').addEventListener('click', () => showToast('Property summary prepared for export.'));
 
     // Animate AI match bar
@@ -728,3 +718,8 @@
   </script>
 </body>
 </html>
+
+
+
+
+
