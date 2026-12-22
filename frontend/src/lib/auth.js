@@ -68,11 +68,20 @@ export function fetchCurrentUser(token) {
   return apiRequest('/api/auth/me', { token })
 }
 
+const pendingExchangeByCode = new Map()
+
 export function exchangeGoogleCode(code) {
-  return apiRequest('/api/auth/google/exchange', {
-    method: 'POST',
-    body: { code },
-  })
+  if (!pendingExchangeByCode.has(code)) {
+    const promise = apiRequest('/api/auth/google/exchange', {
+      method: 'POST',
+      body: { code },
+    }).catch((err) => {
+      pendingExchangeByCode.delete(code)
+      throw err
+    })
+    pendingExchangeByCode.set(code, promise)
+  }
+  return pendingExchangeByCode.get(code)
 }
 
 export function logoutSession(token) {
