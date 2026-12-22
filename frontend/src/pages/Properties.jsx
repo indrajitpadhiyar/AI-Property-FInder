@@ -94,7 +94,7 @@ export default function Properties({
     <main className="min-h-dvh bg-linear-to-b from-sky-100 via-sky-50 to-white px-[5%] pt-28 pb-20 text-ink sm:pt-36">
       <title>Properties | LANDHUB</title>
 
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-7xl">
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
@@ -114,62 +114,91 @@ export default function Properties({
           </a>
         </div>
 
-        {/* Filter & Sort Controls */}
-        <div className="mt-8 flex flex-col gap-4 rounded-3xl border border-white bg-white/80 p-4 shadow-lg shadow-sky-950/5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+        <div className="mt-8 flex flex-col gap-6 lg:flex-row lg:items-start">
+          {/* Left Filter Sidebar Panel */}
+          <aside className="w-full shrink-0 rounded-3xl border border-white bg-white/85 p-5 shadow-lg shadow-sky-950/5 backdrop-blur-md lg:sticky lg:top-28 lg:w-64">
+            <div className="flex items-center justify-between gap-2 border-b border-ink/10 pb-3.5">
+              <h2 className="text-sm font-bold tracking-tight text-ink">Browse Categories</h2>
+              {(category !== 'All' || query.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onQueryChange?.('')
+                    setCategory('All')
+                  }}
+                  className="cursor-pointer text-xs font-semibold text-[#1d6ef5] hover:underline"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2 lg:flex-col" role="group" aria-label="Filter by category">
               {categories.map((cat) => {
                 const active = category === cat
+                const count =
+                  cat === 'All'
+                    ? allProperties.length
+                    : allProperties.filter((item) => item.category === cat).length
                 return (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setCategory(cat)}
-                    className={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+                    className={`flex cursor-pointer items-center justify-between rounded-2xl px-4 py-2.5 text-left text-xs font-semibold transition sm:text-sm ${
                       active
-                        ? 'bg-ink text-white shadow-xs'
-                        : 'bg-sky-50 text-ink/75 hover:bg-sky-100 hover:text-ink'
+                        ? 'bg-[#1d6ef5] text-white shadow-sm shadow-blue-500/25'
+                        : 'bg-sky-50/80 text-ink/80 hover:bg-sky-100 hover:text-ink'
                     }`}
                   >
-                    {cat}
+                    <span>{cat}</span>
+                    <span
+                      className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        active ? 'bg-white/20 text-white' : 'bg-white text-ink/60'
+                      }`}
+                    >
+                      {count}
+                    </span>
                   </button>
                 )
               })}
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <ModernSelect
-              value={sortBy}
-              onChange={setSortBy}
-              options={sortOptions}
-              ariaLabel="Sort properties"
-              className="min-w-48"
-              buttonClassName="rounded-2xl border-ink/15"
-            />
-            <p className="text-xs font-medium text-ink/60">
-              Showing {filtered.length} of {allProperties.length} properties
-            </p>
-          </div>
-        </div>
 
-        {/* Property Cards Grid */}
-        {filtered.length === 0 ? (
-          <div className="mt-10 rounded-3xl bg-white p-12 text-center shadow-sm">
-            <h2 className="text-xl font-bold">No matching properties</h2>
-            <p className="mt-2 text-sm text-ink/65">Try clearing your search or choosing another category.</p>
-            <button
-              type="button"
-              onClick={() => {
-                onQueryChange?.('')
-                setCategory('All')
-              }}
-              className="mt-5 cursor-pointer rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-900"
-            >
-              Reset filters
-            </button>
-          </div>
-        ) : (
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-5 border-t border-ink/10 pt-4">
+              <p className="mb-2 text-xs font-semibold tracking-wide text-ink/60 uppercase">Sort by</p>
+              <ModernSelect
+                value={sortBy}
+                onChange={setSortBy}
+                options={sortOptions}
+                ariaLabel="Sort properties"
+                className="w-full"
+                buttonClassName="w-full rounded-2xl border-ink/15"
+              />
+              <p className="mt-3 text-xs font-medium text-ink/60">
+                Showing {filtered.length} of {allProperties.length} properties
+              </p>
+            </div>
+          </aside>
+
+          {/* Property Cards Grid */}
+          <div className="min-w-0 flex-1">
+            {filtered.length === 0 ? (
+              <div className="rounded-3xl bg-white p-12 text-center shadow-sm">
+                <h2 className="text-xl font-bold">No matching properties</h2>
+                <p className="mt-2 text-sm text-ink/65">Try clearing your search or choosing another category.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onQueryChange?.('')
+                    setCategory('All')
+                  }}
+                  className="mt-5 cursor-pointer rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-900"
+                >
+                  Reset filters
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((item) => {
               const isSaved = isLoggedIn && savedIds.includes(item.id)
               return (
@@ -247,8 +276,10 @@ export default function Properties({
                 </article>
               )
             })}
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* Property Details Modal */}
