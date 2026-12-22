@@ -31,7 +31,6 @@ export default function Navbar({
   const activeSearchOpen = isProperties && searchOpen
   const active = path === '/' ? sectionId : path.startsWith('/support') ? 'support' : path.startsWith('/properties') ? 'properties' : null
   const reduced = useReducedMotion()
-  const morph = reduced ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 28, mass: 0.9 }
   const fade = reduced ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
   const shellClass = path === '/account'
     ? 'border-white/90 bg-linear-to-br from-white/65 via-sky-100/30 to-white/40 shadow-[inset_0_2px_2px_#fff,inset_0_-2px_5px_#85b6e536,0_0_0_1px_#648ab51f,0_8px_28px_#1439601a] backdrop-blur-2xl backdrop-saturate-180'
@@ -93,9 +92,9 @@ export default function Navbar({
     <header ref={searchRef} className="fixed inset-x-0 top-3 z-50 mx-auto flex w-[94%] max-w-5xl items-center gap-2 text-ink sm:top-5">
       <LayoutGroup id="navbar-shell">
         <motion.div
-          className={`relative overflow-hidden rounded-full border transition-[width,height,padding,flex-basis] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shellClass} ${
+          className={`relative rounded-full border transition-[width,height,padding,flex-basis] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shellClass} ${
             activeSearchOpen
-              ? 'flex h-[52px] shrink-0 items-center px-5 sm:h-[58px] sm:px-6'
+              ? 'flex h-[52px] shrink-0 items-center overflow-hidden px-5 sm:h-[58px] sm:px-6'
               : 'min-w-0 flex-1 p-1.5 sm:p-2 sm:pl-6'
           }`}
         >

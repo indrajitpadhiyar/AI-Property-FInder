@@ -1,47 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import clouds from '../assets/images/HeroSectionAssets/Fluffy Panoramic Cumulus Cloud Cutout.png'
 import landhubLogo from '../assets/images/HeroSectionAssets/Screenshot 2026-12-14 133528.png'
-import { apiUrl, exchangeGoogleCode } from '../lib/auth'
+import { apiUrl } from '../lib/auth'
 
 
 export default function Login({ initialError = '', onSuccess }) {
   const reduced = useReducedMotion()
-  const [oauthCode] = useState(() => new URLSearchParams(window.location.search).get('code') || '')
-  const [oauthError] = useState(() => initialError || new URLSearchParams(window.location.search).get('error') || '')
 
   const [showPassword, setShowPassword] = useState(false)
-  const [pending, setPending] = useState(() => Boolean(oauthCode))
-  const [error, setError] = useState(() => oauthError)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(() => initialError || '')
 
   const [registering, setRegistering] = useState(false)
   const [created, setCreated] = useState(false)
-
-  useEffect(() => {
-    if (!oauthCode && !oauthError) return
-
-    if (!oauthCode) {
-      window.history.replaceState(null, '', '/login')
-      return
-    }
-
-    let cancelled = false
-    exchangeGoogleCode(oauthCode)
-      .then((data) => {
-        if (cancelled) return
-        window.history.replaceState(null, '', '/login')
-        onSuccess(data)
-      })
-      .catch((err) => {
-        if (cancelled) return
-        window.history.replaceState(null, '', '/login')
-        setError(err.message || 'Could not complete Google sign-in.')
-        setPending(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [oauthCode, oauthError, onSuccess])
 
   function switchMode(signup) {
     setRegistering(signup)
