@@ -124,6 +124,7 @@ export default function App() {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     const link = event.target.closest('a[href]')
     if (!link || link.target || link.origin !== window.location.origin || link.pathname === window.location.pathname) return
+    if (link.pathname.endsWith('.html')) return
     event.preventDefault()
     navigate(link.href)
   }

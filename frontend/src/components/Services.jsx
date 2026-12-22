@@ -8,18 +8,21 @@ const services = [
     description: 'Explore homes in your budget, compare neighbourhoods and shortlist the places you want to see in person.',
     image: street,
     position: 'center 52%',
+    href: '/properties?category=Buy',
   },
   {
     name: 'Sell',
     description: 'Compare similar listings, set your asking price and show buyers what makes your home special.',
     image: tower,
     position: 'center 36%',
+    href: '/properties?category=Sell',
   },
   {
     name: 'Rent',
     description: 'Find rentals near your daily stops. Compare monthly rent, deposits and move-in dates side by side.',
     image: street,
     position: 'center 78%',
+    href: '/properties?category=Rent',
   },
 ]
 
@@ -34,10 +37,10 @@ export default function Services() {
           How LANDHUB<br />Can Help You
         </h2>
       </header>
-      {services.map(({ name, description, image, position }, index) => (
-        <button
+      {services.map(({ name, description, image, position, href }, index) => (
+        <a
           key={name}
-          type="button"
+          href={href}
           aria-pressed={active === name}
           onPointerEnter={event => {
             if (event.pointerType === 'mouse') setActive(name)
@@ -45,6 +48,8 @@ export default function Services() {
           onPointerLeave={event => {
             if (event.pointerType === 'mouse') setActive(null)
           }}
+          onFocus={() => setActive(name)}
+          onBlur={() => setActive((current) => (current === name ? null : current))}
           onClick={() => setActive(name)}
           className="group relative isolate grid w-full cursor-pointer grid-cols-[8%_37%_1fr_12%] items-center border-t border-white/25 px-[8%] py-[3.5vw] text-left focus-visible:outline-2 focus-visible:-outline-offset-4 max-sm:grid-cols-[14%_1fr_15%] max-sm:gap-y-4 max-sm:py-8"
         >
@@ -67,7 +72,7 @@ export default function Services() {
             className="w-full text-sky-100 opacity-0 transition-opacity group-aria-pressed:opacity-100 motion-reduce:transition-none">
             <path d="M3 24h40M24 5l19 19-19 19" />
           </svg>
-        </button>
+        </a>
       ))}
     </section>
   )

@@ -4,13 +4,18 @@ import ModernSelect from '../components/ModernSelect'
 import { propertyCatalog } from '../data/properties'
 import { apiUrl } from '../lib/auth'
 
-const categories = ['All', 'Buy', 'Rent', 'Villa', 'Commercial']
+const categories = ['All', 'Buy', 'Rent', 'Sell', 'Villa', 'Commercial']
 
 const sortOptions = [
   { value: 'featured', label: 'Sort: Featured' },
   { value: 'price-asc', label: 'Price: Low to High' },
   { value: 'price-desc', label: 'Price: High to Low' },
 ]
+
+function readCategoryFromUrl() {
+  const value = new URLSearchParams(window.location.search).get('category') || 'All'
+  return categories.includes(value) ? value : 'All'
+}
 
 export default function Properties({
   session,
@@ -21,10 +26,18 @@ export default function Properties({
   query = '',
   onQueryChange,
 }) {
-  const [category, setCategory] = useState('All')
+  const [category, setCategory] = useState(readCategoryFromUrl)
   const [sortBy, setSortBy] = useState('featured')
   const [selected, setSelected] = useState(null)
   const [remoteProperties, setRemoteProperties] = useState([])
+
+  useEffect(() => {
+    function syncCategory() {
+      setCategory(readCategoryFromUrl())
+    }
+    window.addEventListener('popstate', syncCategory)
+    return () => window.removeEventListener('popstate', syncCategory)
+  }, [])
 
   const isLoggedIn = Boolean(session?.user)
 
@@ -216,13 +229,12 @@ export default function Properties({
                     </div>
 
                     <div className="mt-5 flex items-center gap-2 border-t border-ink/10 pt-4">
-                      <button
-                        type="button"
-                        onClick={() => setSelected(item)}
-                        className="flex-1 cursor-pointer rounded-full border border-ink/20 px-4 py-2 text-xs font-semibold text-ink transition hover:bg-ink hover:text-white"
+                      <a
+                        href={`/property-detail.html?id=${encodeURIComponent(item.id || 'aurora-villa')}`}
+                        className="flex-1 cursor-pointer rounded-full border border-ink/20 px-4 py-2 text-center text-xs font-semibold text-ink transition hover:bg-ink hover:text-white"
                       >
                         View Details
-                      </button>
+                      </a>
                       <button
                         type="button"
                         onClick={handleInquiry}
