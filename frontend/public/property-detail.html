@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/logo/logo.png" />
+  <link rel="apple-touch-icon" href="/logo/logo.png" />
   <title>Aurora Villa | EstateAI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1053,10 +1055,12 @@
     const chatMessages = document.getElementById('chatMessages');
 
     function openChat() {
-      chatOverlay.classList.add('open');
-      chatOverlay.setAttribute('aria-hidden', 'false');
-      document.body.classList.add('chat-open');
-      setTimeout(() => chatInput.focus(), 120);
+      const targetUrl = '/chat?property=aurora-villa';
+      if (window.top && window.top !== window) {
+        window.top.location.href = targetUrl;
+      } else {
+        window.location.href = targetUrl;
+      }
     }
     function closeChat() {
       chatOverlay.classList.remove('open');
@@ -1098,8 +1102,3 @@
   </script>
 </body>
 </html>
-
-
-
-
-

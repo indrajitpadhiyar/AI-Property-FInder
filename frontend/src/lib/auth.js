@@ -143,3 +143,23 @@ export function submitIdVerification(token, { idType, idNumber }) {
     body: { idType, idNumber },
   })
 }
+
+export function fetchInquiries(token) {
+  return apiRequest('/api/inquiries', { token })
+}
+
+export function createOrOpenInquiry(token, payload) {
+  return apiRequest('/api/inquiries', {
+    method: 'POST',
+    token,
+    body: payload,
+  })
+}
+
+export function sendChatMessage(token, payload) {
+  return apiRequest('/api/chat/messages', {
+    method: 'POST',
+    token,
+    body: payload,
+  })
+}

@@ -27,11 +27,13 @@ export default function Navbar({
   const [avatarFailed, setAvatarFailed] = useState(false)
   const menuRef = useRef(null)
   const searchRef = useRef(null)
+  const searchInputRef = useRef(null)
   const isProperties = path.startsWith('/properties')
   const activeSearchOpen = isProperties && searchOpen
   const active = path === '/' ? sectionId : path.startsWith('/support') ? 'support' : path.startsWith('/properties') ? 'properties' : null
   const reduced = useReducedMotion()
-  const fade = reduced ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+  const morph = reduced ? { duration: 0 } : { type: 'spring', stiffness: 280, damping: 30, mass: 0.85 }
+  const fade = reduced ? { duration: 0 } : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
   const shellClass = path === '/account'
     ? 'border-white/90 bg-linear-to-br from-white/65 via-sky-100/30 to-white/40 shadow-[inset_0_2px_2px_#fff,inset_0_-2px_5px_#85b6e536,0_0_0_1px_#648ab51f,0_8px_28px_#1439601a] backdrop-blur-2xl backdrop-saturate-180'
     : 'border-white/60 bg-linear-to-br from-white/65 to-white/35 shadow-[inset_0_1px_2px_#fff9,inset_0_-1px_4px_#fff5,0_8px_30px_#0815221a] backdrop-blur-2xl backdrop-saturate-180'
@@ -54,6 +56,9 @@ export default function Navbar({
 
   useEffect(() => {
     if (!activeSearchOpen) return
+    const focusTimer = window.setTimeout(() => {
+      searchInputRef.current?.focus({ preventScroll: true })
+    }, 120)
     function handleOutside(event) {
       if (searchRef.current && !searchRef.current.contains(event.target)) {
         setSearchOpen(false)
@@ -65,6 +70,7 @@ export default function Navbar({
     document.addEventListener('mousedown', handleOutside)
     document.addEventListener('keydown', handleEscape)
     return () => {
+      window.clearTimeout(focusTimer)
       document.removeEventListener('mousedown', handleOutside)
       document.removeEventListener('keydown', handleEscape)
     }
@@ -92,7 +98,9 @@ export default function Navbar({
     <header ref={searchRef} className="fixed inset-x-0 top-3 z-50 mx-auto flex w-[94%] max-w-5xl items-center gap-2 text-ink sm:top-5">
       <LayoutGroup id="navbar-shell">
         <motion.div
-          className={`relative rounded-full border transition-[width,height,padding,flex-basis] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shellClass} ${
+          layout
+          transition={morph}
+          className={`relative rounded-full border ${shellClass} ${
             activeSearchOpen
               ? 'flex h-[52px] shrink-0 items-center overflow-hidden px-5 sm:h-[58px] sm:px-6'
               : 'min-w-0 flex-1 p-1.5 sm:p-2 sm:pl-6'
@@ -100,6 +108,8 @@ export default function Navbar({
         >
           <div className="flex items-center gap-1">
             <motion.a
+              layout="position"
+              transition={morph}
               href="/#home"
               aria-label="LANDHUB home"
               className={`shrink-0 text-2xl font-black tracking-[-0.09em] [-webkit-text-stroke:1px] ${
@@ -109,13 +119,13 @@ export default function Navbar({
               LANDHUB
             </motion.a>
 
-            <AnimatePresence initial={false}>
+            <AnimatePresence mode="popLayout" initial={false}>
               {!activeSearchOpen && (
                 <motion.div
                   key="nav-items"
-                  initial={reduced ? false : { opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={reduced ? undefined : { opacity: 0, x: -10 }}
+                  initial={reduced ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={reduced ? undefined : { opacity: 0 }}
                   transition={fade}
                   className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-1"
                 >
@@ -236,7 +246,8 @@ export default function Navbar({
 
         {isProperties && (
           <motion.div
-            transition={fade}
+            layout
+            transition={morph}
             className={`relative overflow-hidden rounded-full border ${
               activeSearchOpen
                 ? `flex h-[52px] min-w-0 flex-1 items-center sm:h-[58px] ${shellClass}`
@@ -245,13 +256,13 @@ export default function Navbar({
                   : `flex h-[52px] w-[52px] shrink-0 items-center justify-center ${shellClass} text-ink hover:bg-white/80 sm:h-[58px] sm:w-[58px]`
             }`}
           >
-            <AnimatePresence initial={false}>
+            <AnimatePresence mode="popLayout" initial={false}>
               {activeSearchOpen ? (
                 <motion.form
                   key="expanded-search"
-                  initial={reduced ? false : { opacity: 0, x: 16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={reduced ? undefined : { opacity: 0, x: 16 }}
+                  initial={reduced ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={reduced ? undefined : { opacity: 0 }}
                   transition={fade}
                   className="flex h-full w-full items-center gap-2.5 px-4 sm:px-5"
                   onSubmit={(event) => {
@@ -264,7 +275,7 @@ export default function Navbar({
                     <path d="m20 20-3.5-3.5" strokeLinecap="round" />
                   </svg>
                   <input
-                    autoFocus
+                    ref={searchInputRef}
                     type="search"
                     value={propertyQuery}
                     onChange={(event) => onPropertyQueryChange?.(event.target.value)}
