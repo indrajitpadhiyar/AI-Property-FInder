@@ -14,7 +14,8 @@ try {
   await User.init();
   console.log("MongoDB connected");
   const server = createServer(app);
-  attachChatSocket(server);
+  const io = attachChatSocket(server);
+  app.set("io", io);
   server.listen(port, () => console.log(`Server is running on port ${port}`));
 } catch (error) {
   console.error("Database startup failed. Check MongoDB and MONGODB_URI.", error.name);

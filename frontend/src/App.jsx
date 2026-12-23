@@ -100,7 +100,7 @@ export default function App() {
 
   const openPropertyChat = useCallback(
     (property) => {
-      if (!session?.token) {
+      if (!session?.user) {
         navigate('/login')
         return
       }
@@ -153,10 +153,25 @@ export default function App() {
 
   const handleSendChatMessage = useCallback(
     async (payload) => {
-      if (!session?.token) {
+      if (!session?.user) {
         navigate('/login')
         return
       }
+      const nowIso = new Date().toISOString()
+      setInquiries((prev) =>
+        prev.map((item) => {
+          const matches = payload.inquiryId
+            ? item.id === payload.inquiryId
+            : item.propertyId === payload.propertyId
+          if (!matches) return item
+          const senderRole = item.isOwnerView ? 'broker' : 'user'
+          return {
+            ...item,
+            lastMessage: payload.text,
+            messages: [...(item.messages || []), { sender: senderRole, text: payload.text, createdAt: nowIso }],
+          }
+        })
+      )
       const socket = socketRef.current
       if (socket?.connected) {
         const res = await new Promise((resolve) => {
@@ -197,6 +212,8 @@ export default function App() {
     const token = getStoredToken()
     clearStoredToken()
     setSession(null)
+    setInquiries([])
+    writeStoredList(inquiriesKey, [])
     logoutSession(token).catch(() => {})
     if (window.location.pathname.replace(/\/$/, '') === '/account') {
       navigate('/')
@@ -301,15 +318,25 @@ export default function App() {
   }, [session, path])
 
   useEffect(() => {
-    if (!session?.token) {
+    if (!session?.user) {
       socketRef.current?.disconnect()
       socketRef.current = null
       return undefined
     }
-    const socket = createChatSocket(session.token)
+    const socket = createChatSocket(session.token || '')
     socketRef.current = socket
 
-    socket.on('connect', () => setSocketConnected(true))
+    socket.on('connect', () => {
+      setSocketConnected(true)
+      fetchInquiries(session.token)
+        .then((data) => {
+          if (Array.isArray(data?.inquiries)) {
+            setInquiries(data.inquiries)
+            writeStoredList(inquiriesKey, data.inquiries)
+          }
+        })
+        .catch(() => {})
+    })
     socket.on('disconnect', () => setSocketConnected(false))
     socket.on('chat:inquiry_updated', (data) => {
       if (!data?.inquiry) return
@@ -336,7 +363,7 @@ export default function App() {
         socketRef.current = null
       }
     }
-  }, [session?.token])
+  }, [session?.user, session?.token])
 
   useEffect(() => {
     let cancelled = false
@@ -362,7 +389,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!session?.token) return
+    if (!session?.user) return
     let cancelled = false
     fetchInquiries(session.token)
       .then((data) => {
@@ -375,7 +402,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [session?.token])
+  }, [session?.user, session?.token, effectivePath])
 
   useEffect(() => {
     if (showIntro || path !== '/') return
@@ -399,12 +426,12 @@ export default function App() {
   }, [showIntro, path])
 
   useEffect(() => {
-    if (effectivePath !== '/chat' || !session?.token) return
+    if (effectivePath !== '/chat' || !session?.user) return
     const requestedPropertyId = new URLSearchParams(search).get('property') || ''
     if (!requestedPropertyId) return
     const targetProperty = properties.find((p) => p.id === requestedPropertyId)
     if (!targetProperty) return
-    if (inquiries.some((item) => item.propertyId === targetProperty.id)) return
+    if (inquiries.some((item) => item.propertyId === targetProperty.id && !item.isOwnerView)) return
 
     const broker = targetProperty.broker || defaultBroker
     createOrOpenInquiry(session.token, {
@@ -568,6 +595,7 @@ export default function App() {
             <img
               src={chatNotification.senderPhoto}
               alt={chatNotification.senderName}
+              referrerPolicy="no-referrer"
               className="size-10 shrink-0 rounded-full object-cover"
             />
           ) : (

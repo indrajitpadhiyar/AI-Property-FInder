@@ -286,6 +286,7 @@ export default function PropertyDetail({
               <img
                 src={broker.photo || defaultBroker.photo}
                 alt={broker.name}
+                referrerPolicy="no-referrer"
                 className="size-11 shrink-0 rounded-full object-cover"
               />
               <div className="min-w-0">

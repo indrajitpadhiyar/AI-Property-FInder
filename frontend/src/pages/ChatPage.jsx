@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { defaultBroker } from '../data/properties'
+import { defaultBroker, makeBrokerAvatar } from '../data/properties'
 
 const quickPrompts = [
   'Is this property still available?',
@@ -7,20 +7,31 @@ const quickPrompts = [
   'Please share floor plan & 3D tour details.',
 ]
 
+function initialsFromName(name) {
+  return (name || 'U')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('') || 'U'
+}
+
 function threadParty(thread) {
   if (thread?.isOwnerView) {
+    const name = thread.buyerName || 'Property Seeker'
     return {
-      name: thread.buyerName || 'Property Seeker',
+      name,
       role: 'Buyer Inquiry',
-      photo: thread.buyerPhoto || defaultBroker.photo,
+      photo: thread.buyerPhoto || makeBrokerAvatar(initialsFromName(name), '#1d6ef5', '#bfdbfe'),
       badge: 'Buyer',
     }
   }
+  const name = thread?.brokerName || defaultBroker.name
   return {
-    name: thread?.brokerName || defaultBroker.name,
+    name,
     role: thread?.brokerRole || defaultBroker.role,
-    photo: thread?.brokerPhoto || defaultBroker.photo,
-    badge: 'Verified Broker',
+    photo: thread?.brokerPhoto || makeBrokerAvatar(initialsFromName(name), '#0f4c81', '#7dd3fc'),
+    badge: 'Property Owner',
   }
 }
 
@@ -84,7 +95,7 @@ export default function ChatPage({
   async function submitMessage(rawText) {
     const clean = rawText.trim()
     if (!clean || !activeThread || sending) return
-    if (!session?.token) {
+    if (!session?.user) {
       onNavigateLogin()
       return
     }
@@ -178,6 +189,7 @@ export default function ChatPage({
                   <img
                     src={info.photo}
                     alt={info.name}
+                    referrerPolicy="no-referrer"
                     className="size-11 shrink-0 rounded-full object-cover ring-2 ring-white/40"
                   />
                   <div className="min-w-0 flex-1">
@@ -212,6 +224,7 @@ export default function ChatPage({
                   <img
                     src={partner.photo}
                     alt={partner.name}
+                    referrerPolicy="no-referrer"
                     className="size-12 shrink-0 rounded-full object-cover ring-2 ring-sky-100"
                   />
                   <div className="min-w-0">
@@ -266,6 +279,7 @@ export default function ChatPage({
                         <img
                           src={partner.photo}
                           alt={partner.name}
+                          referrerPolicy="no-referrer"
                           className="size-7 shrink-0 rounded-full object-cover"
                         />
                       )}

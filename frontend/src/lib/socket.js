@@ -5,6 +5,6 @@ export function createChatSocket(token) {
   return io(API_BASE_URL || undefined, {
     auth: { token },
     withCredentials: true,
-    transports: ['websocket', 'polling'],
+    transports: ['polling', 'websocket'],
   })
 }

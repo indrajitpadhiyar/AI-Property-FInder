@@ -2,7 +2,7 @@ import Dashboard from './Dashboard'
 import { useState } from 'react'
 import MobileVerificationModal from '../components/MobileVerificationModal'
 import ModernSelect from '../components/ModernSelect'
-import { defaultBroker } from '../data/properties'
+import { defaultBroker, makeBrokerAvatar } from '../data/properties'
 import {
   changePassword,
   submitIdVerification,
@@ -139,6 +139,9 @@ export default function Account({
 
   const { user, token } = session
   const isGoogle = user.authProvider === 'google'
+  const myProperties = properties.filter(
+    (item) => item.ownerId && String(item.ownerId) === String(user.id)
+  )
 
   async function handleProfileSubmit(event) {
     event.preventDefault()
@@ -400,9 +403,12 @@ export default function Account({
 
                 <div className="mt-6 space-y-3.5">
                   {inquiries.map((inq) => {
-                    const personName = inq.isOwnerView ? (inq.buyerName || 'Property Seeker') : inq.brokerName
-                    const personPhoto = inq.isOwnerView ? (inq.buyerPhoto || defaultBroker.photo) : (inq.brokerPhoto || defaultBroker.photo)
-                    const badgeLabel = inq.isOwnerView ? 'Buyer Inquiry' : 'Broker'
+                    const personName = inq.isOwnerView ? (inq.buyerName || 'Property Seeker') : (inq.brokerName || defaultBroker.name)
+                    const fallbackInitials = (personName || 'U').trim().slice(0, 2).toUpperCase()
+                    const personPhoto = inq.isOwnerView
+                      ? (inq.buyerPhoto || makeBrokerAvatar(fallbackInitials, '#1d6ef5', '#bfdbfe'))
+                      : (inq.brokerPhoto || makeBrokerAvatar(fallbackInitials, '#0f4c81', '#7dd3fc'))
+                    const badgeLabel = inq.isOwnerView ? 'Buyer Inquiry' : 'Property Owner'
                     return (
                       <div
                         key={inq.id || inq.propertyId}
@@ -412,6 +418,7 @@ export default function Account({
                           <img
                             src={personPhoto}
                             alt={personName}
+                            referrerPolicy="no-referrer"
                             className="size-13 shrink-0 rounded-full object-cover ring-2 ring-white shadow-xs"
                           />
                           <div className="min-w-0">
@@ -454,12 +461,90 @@ export default function Account({
             ))}
 
           {activeTab === 'properties' &&
-            renderEmptySection(
-              'My Properties',
-              'List your residential or commercial property on LandHub to reach verified buyers and renters.',
-              '/post-property',
-              '+ Post Property FREE'
-            )}
+            (myProperties.length === 0 ? (
+              renderEmptySection(
+                'My Properties',
+                'List your residential or commercial property on LandHub to reach verified buyers and renters.',
+                '/post-property',
+                '+ Post Property FREE'
+              )
+            ) : (
+              <div className="rounded-3xl bg-white p-6 shadow-xl shadow-sky-950/5 sm:p-8">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-2xl font-bold tracking-tight">My Properties</h2>
+                    <p className="mt-1 text-sm text-ink/70">
+                      {myProperties.length} published propert{myProperties.length === 1 ? 'y' : 'ies'}
+                    </p>
+                  </div>
+                  <a
+                    href="/post-property"
+                    className="rounded-full bg-[#1d6ef5] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    + Post New Property
+                  </a>
+                </div>
+
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  {myProperties.map((item) => {
+                    const previewImg = item.model3d?.previewPhotos?.[0] || item.image || ''
+                    const propInquiries = inquiries.filter((inq) => inq.propertyId === item.id)
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex flex-col overflow-hidden rounded-2xl border border-ink/10 bg-sky-50/40"
+                      >
+                        <div className="relative h-40 bg-slate-200">
+                          {previewImg ? (
+                            <img src={previewImg} alt={item.title} className="h-full w-full object-cover" />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-sky-100 text-xs font-semibold text-sky-900/60">
+                              No photo uploaded
+                            </div>
+                          )}
+                          <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                            <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-ink">
+                              {item.category}
+                            </span>
+                            {item.model3d?.enabled && (
+                              <span className="rounded-full bg-ink/85 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                                3D ({item.model3d.photoCount} angles)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-1 flex-col justify-between p-4">
+                          <div>
+                            <p className="text-base font-bold text-ink">{item.priceLabel}</p>
+                            <h3 className="mt-0.5 text-sm font-semibold text-ink">{item.title}</h3>
+                            <p className="mt-0.5 text-xs text-ink/65">
+                              {item.location} • {item.beds} • {item.area}
+                            </p>
+                          </div>
+
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <a
+                              href={`/property-detail?id=${encodeURIComponent(item.id)}`}
+                              className="flex-1 rounded-full bg-ink px-3 py-1.5 text-center text-xs font-semibold text-white transition hover:bg-sky-900"
+                            >
+                              View Details
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('inquiries')}
+                              className="flex-1 cursor-pointer rounded-full border border-ink/15 bg-white px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-sky-50"
+                            >
+                              Inquiries ({propInquiries.length})
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
 
           {activeTab === 'bids' &&
             renderEmptySection('My Bids', 'You have no active property offers or bids at the moment.')}

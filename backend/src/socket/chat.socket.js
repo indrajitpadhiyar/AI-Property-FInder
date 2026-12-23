@@ -6,8 +6,43 @@ import { JWT_SECRET } from "../env/env.js";
 import Inquiry from "../model/inquiry.model.js";
 import Property from "../model/property.model.js";
 import User from "../model/user.model.js";
-import { serializeInquiry } from "../routes/property.routes.js";
+import { refId, serializeInquiry } from "../routes/property.routes.js";
 import { AUTH_COOKIE_NAME, getCookieValue } from "../utils/cookies.js";
+
+export function emitInquiryUpdate(io, inquiry, senderUser, { notify = false, text = "", senderId = "" } = {}) {
+  if (!io || !inquiry) return;
+
+  const buyerId = refId(inquiry.user);
+  io.to(`user:${buyerId}`).emit("chat:inquiry_updated", {
+    inquiry: serializeInquiry(inquiry, buyerId),
+  });
+
+  const ownerId = refId(inquiry.owner);
+  const hasRealOwner = Boolean(ownerId && ownerId !== buyerId);
+  if (!hasRealOwner) return;
+
+  io.to(`user:${ownerId}`).emit("chat:inquiry_updated", {
+    inquiry: serializeInquiry(inquiry, ownerId),
+  });
+
+  if (notify && senderId) {
+    const isOwnerSender = ownerId === String(senderId);
+    const recipientId = isOwnerSender ? buyerId : ownerId;
+    const serializedForRecipient = serializeInquiry(inquiry, recipientId);
+    io.to(`user:${recipientId}`).emit("chat:notification", {
+      inquiryId: inquiry.id,
+      propertyId: inquiry.propertyId,
+      propertyTitle: inquiry.propertyTitle,
+      senderName:
+        senderUser?.username ||
+        (isOwnerSender ? serializedForRecipient.brokerName : serializedForRecipient.buyerName),
+      senderPhoto:
+        senderUser?.avatar ||
+        (isOwnerSender ? serializedForRecipient.brokerPhoto : serializedForRecipient.buyerPhoto),
+      text: text || inquiry.lastMessage || "New inquiry message",
+    });
+  }
+}
 
 export function attachChatSocket(httpServer) {
   const io = new Server(httpServer, {
@@ -70,6 +105,10 @@ export function attachChatSocket(httpServer) {
           inquiry.unreadByUser = 0;
         }
         await inquiry.save();
+        await inquiry.populate([
+          { path: "user", select: "username avatar" },
+          { path: "owner", select: "username avatar" },
+        ]);
         io.to(userRoom).emit("chat:inquiry_updated", {
           inquiry: serializeInquiry(inquiry, socket.userId),
         });
@@ -136,6 +175,15 @@ export function attachChatSocket(httpServer) {
             messages: [{ sender: "user", text: cleanText, createdAt: new Date() }],
           });
         } else {
+          if (!inquiry.owner && mongoose.Types.ObjectId.isValid(cleanPropertyId)) {
+            const propertyDoc = await Property.findById(cleanPropertyId).populate("owner", "username avatar");
+            if (propertyDoc?.owner) {
+              inquiry.owner = propertyDoc.owner.id || propertyDoc.owner;
+              inquiry.brokerName = propertyDoc.owner.username || inquiry.brokerName;
+              inquiry.brokerRole = "Property Owner";
+              inquiry.brokerPhoto = propertyDoc.owner.avatar || inquiry.brokerPhoto;
+            }
+          }
           const isOwnerSender = Boolean(inquiry.owner && String(inquiry.owner) === String(socket.userId));
           inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: cleanText, createdAt: new Date() });
           inquiry.lastMessage = cleanText;
@@ -149,28 +197,18 @@ export function attachChatSocket(httpServer) {
           await inquiry.save();
         }
 
+        await inquiry.populate([
+          { path: "user", select: "username avatar" },
+          { path: "owner", select: "username avatar" },
+        ]);
+
         const senderSerialized = serializeInquiry(inquiry, socket.userId);
-        io.to(userRoom).emit("chat:inquiry_updated", { inquiry: senderSerialized });
         reply({ ok: true, inquiry: senderSerialized });
-
-        const hasRealOwner = Boolean(inquiry.owner && String(inquiry.owner) !== String(inquiry.user));
-
-        if (hasRealOwner) {
-          const isOwnerSender = String(inquiry.owner) === String(socket.userId);
-          const recipientId = isOwnerSender ? String(inquiry.user) : String(inquiry.owner);
-          const recipientRoom = `user:${recipientId}`;
-          const recipientSerialized = serializeInquiry(inquiry, recipientId);
-
-          io.to(recipientRoom).emit("chat:inquiry_updated", { inquiry: recipientSerialized });
-          io.to(recipientRoom).emit("chat:notification", {
-            inquiryId: inquiry.id,
-            propertyId: inquiry.propertyId,
-            propertyTitle: inquiry.propertyTitle,
-            senderName: socket.user?.username || (isOwnerSender ? inquiry.brokerName : inquiry.buyerName),
-            senderPhoto: socket.user?.avatar || (isOwnerSender ? inquiry.brokerPhoto : inquiry.buyerPhoto),
-            text: cleanText,
-          });
-        }
+        emitInquiryUpdate(io, inquiry, socket.user, {
+          notify: true,
+          text: cleanText,
+          senderId: socket.userId,
+        });
       } catch {
         return reply({ ok: false, message: "Could not send message." });
       }
