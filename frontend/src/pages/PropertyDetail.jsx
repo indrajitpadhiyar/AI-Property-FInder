@@ -134,13 +134,22 @@ export default function PropertyDetail({
                 {isSaved ? 'Saved ♥' : 'Save Property'}
               </button>
             )}
-            <button
-              type="button"
-              onClick={handleChatClick}
-              className="cursor-pointer rounded-full bg-[#1d6ef5] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
-            >
-              Chat with Owner ↗
-            </button>
+            {isLoggedIn && property.ownerId === session.user.id ? (
+              <a
+                href="/account?tab=inquiries"
+                className="rounded-full bg-sky-100 px-5 py-2.5 text-xs font-semibold text-sky-900 hover:bg-sky-200"
+              >
+                View Buyer Inquiries
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={handleChatClick}
+                className="cursor-pointer rounded-full bg-[#1d6ef5] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+              >
+                Chat with Owner ↗
+              </button>
+            )}
           </div>
         </div>
 

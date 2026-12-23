@@ -29,7 +29,7 @@ export async function cacheInquiryMeta(inquiry) {
       brokerPhoto: ownerDoc?.avatar || inquiry.brokerPhoto || "",
     };
     const redis = getRedisClient();
-    await redis.set(`inquiry:meta:${inquiry.id}`, JSON.stringify(meta), "EX", INQUIRY_META_TTL_SEC);
+    await redis.set(`inquiry:v2:meta:${inquiry.id}`, JSON.stringify(meta), "EX", INQUIRY_META_TTL_SEC);
   } catch {
     // Non-fatal cache miss
   }
@@ -39,7 +39,7 @@ export async function invalidateInquiryMeta(inquiryId) {
   try {
     if (!inquiryId) return;
     const redis = getRedisClient();
-    await redis.del(`inquiry:meta:${inquiryId}`);
+    await redis.del(`inquiry:v2:meta:${inquiryId}`);
   } catch {
     // Ignore cache errors
   }
@@ -49,7 +49,7 @@ async function getCachedInquiryMeta(inquiryId) {
   try {
     if (!inquiryId) return null;
     const redis = getRedisClient();
-    const raw = await redis.get(`inquiry:meta:${inquiryId}`);
+    const raw = await redis.get(`inquiry:v2:meta:${inquiryId}`);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;

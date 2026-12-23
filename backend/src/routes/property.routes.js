@@ -194,7 +194,8 @@ router.post("/properties", requireAuth, async (req, res, next) => {
 
 export function refId(ref) {
   if (!ref) return "";
-  if (typeof ref === "object") return String(ref.id || ref._id || "");
+  if (typeof ref.toHexString === "function") return ref.toHexString();
+  if (typeof ref === "object") return String(ref._id || ref.id || "");
   return String(ref);
 }
 
@@ -268,10 +269,16 @@ router.get("/inquiries", requireAuth, async (req, res, next) => {
       );
     }
 
-    items.forEach((doc) => {
+    const realThreads = items.filter((doc) => {
+      const uid = refId(doc.user);
+      const oid = refId(doc.owner);
+      return !oid || uid !== oid;
+    });
+
+    realThreads.forEach((doc) => {
       cacheInquiryMeta(doc);
     });
-    return res.json({ inquiries: items.map((doc) => serializeInquiry(doc, req.userId)) });
+    return res.json({ inquiries: realThreads.map((doc) => serializeInquiry(doc, req.userId)) });
   } catch (error) {
     return next(error);
   }

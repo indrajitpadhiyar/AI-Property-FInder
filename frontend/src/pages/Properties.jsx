@@ -274,13 +274,22 @@ export default function Properties({
                       >
                         View Details
                       </a>
-                      <button
-                        type="button"
-                        onClick={() => handleInquiry(item)}
-                        className="flex-1 cursor-pointer rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-900"
-                      >
-                        Chat / Inquire ↗
-                      </button>
+                      {isLoggedIn && item.ownerId === session.user.id ? (
+                        <a
+                          href="/account?tab=inquiries"
+                          className="flex-1 cursor-pointer rounded-full bg-sky-100 px-4 py-2 text-center text-xs font-semibold text-sky-900 transition hover:bg-sky-200"
+                        >
+                          Your Listing
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleInquiry(item)}
+                          className="flex-1 cursor-pointer rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-900"
+                        >
+                          Chat / Inquire ↗
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
