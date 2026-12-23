@@ -44,7 +44,8 @@ export async function uploadPropertyImage(
   }
 
   const timestamp = Math.floor(Date.now() / 1000);
-  const signature = signCloudinaryParams({ folder, timestamp }, apiSecret);
+  const format = "webp";
+  const signature = signCloudinaryParams({ folder, format, timestamp }, apiSecret);
   const url = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`;
 
   const response = await httpClient.post(
@@ -54,6 +55,7 @@ export async function uploadPropertyImage(
       api_key: apiKey,
       timestamp,
       folder,
+      format,
       signature,
     },
     {

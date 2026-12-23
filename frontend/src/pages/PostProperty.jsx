@@ -48,7 +48,8 @@ function compressDataUrl(source, maxWidth = 1200) {
       canvas.height = Math.round(img.height * scale)
       const ctx = canvas.getContext('2d')
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      resolve(canvas.toDataURL('image/jpeg', 0.82))
+      const webp = canvas.toDataURL('image/webp', 0.8)
+      resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.8))
     }
     img.src = source
   })
@@ -75,7 +76,6 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
   const [highlights, setHighlights] = useState(['Covered Parking', '24x7 Security'])
   const [description, setDescription] = useState('')
 
-  // Unified gallery items: { id, url, source: 'upload' | 'scan', uploading: boolean }
   const [photos, setPhotos] = useState([])
   const [dragging, setDragging] = useState(false)
 
@@ -90,10 +90,7 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
   const [error, setError] = useState('')
   const [createdProperty, setCreatedProperty] = useState(null)
 
-  const uploadedUrls = photos.filter((p) => !p.uploading && p.url).map((p) => p.url)
-  const scanCount = photos.filter((p) => p.source === 'scan').length
   const readinessPct = Math.min(100, Math.round((photos.length / 4) * 100))
-  const isUploadingAny = photos.some((p) => p.uploading)
 
   useEffect(() => {
     if (!scannerOpen) {
@@ -142,26 +139,9 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
     )
   }
 
-  async function addImageDataUrl(dataUrl, source = 'upload') {
+  function addImageDataUrl(dataUrl, source = 'upload') {
     const tempId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-    setPhotos((prev) => [...prev.slice(0, 11), { id: tempId, url: dataUrl, source, uploading: Boolean(session?.token) }])
-
-    if (!session?.token) return
-    try {
-      const res = await apiRequest('/api/properties/upload-image', {
-        method: 'POST',
-        token: session.token,
-        body: { image: dataUrl },
-      })
-      setPhotos((prev) =>
-        prev.map((item) =>
-          item.id === tempId ? { ...item, url: res.url || dataUrl, uploading: false } : item
-        )
-      )
-    } catch (err) {
-      setError(err.message || 'Could not upload image to Cloudinary.')
-      setPhotos((prev) => prev.filter((item) => item.id !== tempId))
-    }
+    setPhotos((prev) => [...prev.slice(0, 11), { id: tempId, url: dataUrl, source }])
   }
 
   async function handleFiles(fileList, source = 'upload') {
@@ -171,14 +151,14 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
     for (const file of files.slice(0, 12 - photos.length)) {
       try {
         const compressed = await fileToCompressedDataUrl(file)
-        await addImageDataUrl(compressed, source)
+        addImageDataUrl(compressed, source)
       } catch (err) {
         setError(err.message || 'Could not process image.')
       }
     }
   }
 
-  async function captureScannerFrame() {
+  function captureScannerFrame() {
     const video = videoRef.current
     if (!video || !video.videoWidth) return
     const canvas = document.createElement('canvas')
@@ -186,13 +166,16 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
     canvas.width = Math.round(video.videoWidth * scale)
     canvas.height = Math.round(video.videoHeight * scale)
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.82)
-    await addImageDataUrl(dataUrl, 'scan')
+    const webp = canvas.toDataURL('image/webp', 0.8)
+    const dataUrl = webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.8)
+    addImageDataUrl(dataUrl, 'scan')
   }
 
   function removePhoto(id) {
     setPhotos((prev) => prev.filter((item) => item.id !== id))
   }
+
+  const scanCount = photos.filter((p) => p.source === 'scan').length
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -200,12 +183,8 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
       onNavigateLogin()
       return
     }
-    if (isUploadingAny) {
-      setError('Please wait for photos to finish uploading.')
-      return
-    }
-    if (uploadedUrls.length === 0) {
-      setError('Please upload at least 1 property photo or scan frames with the 3D camera.')
+    if (photos.length === 0) {
+      setError('Please add at least 1 property photo or scan frames with the 3D camera.')
       return
     }
     if (pending) return
@@ -237,7 +216,7 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
             enabled: true,
             capturePreset: scanCount > 0 ? 'full_tour' : 'exterior_orbit',
             angles: photos.map((p, i) => `${p.source}_${i + 1}`),
-            previewPhotos: uploadedUrls,
+            previewPhotos: photos.map((p) => p.url),
           },
         },
       })
@@ -344,7 +323,7 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
                     Click to upload photos or drag &amp; drop here
                   </p>
                   <p className="mt-1 text-xs text-ink/60">
-                    Supports JPG, PNG, WebP • Automatically saved to Cloudinary
+                    Converted to compact WebP • Uploaded to Cloudinary when you publish
                   </p>
                   <input
                     type="file"
@@ -369,7 +348,7 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
                         <img
                           src={photo.url}
                           alt={`Property view ${idx + 1}`}
-                          className={`h-28 w-full object-cover transition ${photo.uploading ? 'opacity-50' : ''}`}
+                          className="h-28 w-full object-cover transition"
                         />
                         {idx === 0 && (
                           <span className="absolute top-2 left-2 rounded-full bg-ink/85 px-2 py-0.5 text-[10px] font-semibold text-white">
@@ -381,20 +360,14 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
                             3D Scan
                           </span>
                         )}
-                        {photo.uploading ? (
-                          <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold text-ink">
-                            Uploading...
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => removePhoto(photo.id)}
-                            aria-label="Remove photo"
-                            className="absolute top-2 right-2 flex size-6 cursor-pointer items-center justify-center rounded-full bg-black/70 text-xs text-white opacity-90 transition hover:bg-red-600"
-                          >
-                            ✕
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => removePhoto(photo.id)}
+                          aria-label="Remove photo"
+                          className="absolute top-2 right-2 flex size-6 cursor-pointer items-center justify-center rounded-full bg-black/70 text-xs text-white opacity-90 transition hover:bg-red-600"
+                        >
+                          ✕
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -662,14 +635,10 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
 
               <button
                 type="submit"
-                disabled={pending || isUploadingAny}
+                disabled={pending}
                 className="w-full cursor-pointer rounded-full bg-[#1d6ef5] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60"
               >
-                {pending
-                  ? 'Publishing Property...'
-                  : isUploadingAny
-                    ? 'Uploading Photos...'
-                    : 'Publish Property FREE'}
+                {pending ? 'Uploading & Publishing Property...' : 'Publish Property FREE'}
               </button>
             </section>
           </form>

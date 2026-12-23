@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
 import { signCloudinaryParams, uploadPropertyImage } from "../src/services/cloudinary.service.js";
 
 test("signCloudinaryParams generates expected SHA-1 signature", () => {
-  const sig = signCloudinaryParams({ timestamp: 1700000000, folder: "landhub/properties" }, "my-secret");
-  const expected = createHash("sha1").update("folder=landhub/properties&timestamp=1700000000my-secret").digest("hex");
+  const sig = signCloudinaryParams({ timestamp: 1700000000, folder: "landhub/properties", format: "webp" }, "my-secret");
+  const expected = createHash("sha1").update("folder=landhub/properties&format=webp&timestamp=1700000000my-secret").digest("hex");
   assert.equal(sig, expected);
 });
 
@@ -29,6 +29,7 @@ test("uploadPropertyImage uploads data URI to Cloudinary and returns secure_url"
   assert.equal(calls[0].url, "https://api.cloudinary.com/v1_1/demo/image/upload");
   assert.equal(calls[0].body.api_key, "12345");
   assert.equal(calls[0].body.folder, "landhub/properties");
+  assert.equal(calls[0].body.format, "webp");
   assert.ok(calls[0].body.signature);
 
   // Already-uploaded HTTPS URLs pass through without re-uploading

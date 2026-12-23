@@ -9,8 +9,8 @@ export function errorHandler(error, req, res, next) {
     }
     return res.status(409).json({ message: "Username or email already registered" });
   }
-  if (error.status >= 400 && error.status < 500) {
-    return res.status(error.status).json({ message: "Invalid request body" });
+  if (!error.isAxiosError && error.status >= 400 && error.status < 500) {
+    return res.status(error.status).json({ message: error.message || "Invalid request body" });
   }
   console.error("Request failed", error.name);
   res.status(500).json({ message: "Internal server error" });

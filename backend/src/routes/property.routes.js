@@ -111,7 +111,20 @@ router.post("/properties", requireAuth, async (req, res, next) => {
     }
 
     const uploadedPreviews = await Promise.all(
-      rawPreviews.map((img) => uploadPropertyImage(img))
+      rawPreviews.map(async (img) => {
+        try {
+          return await uploadPropertyImage(img);
+        } catch (uploadError) {
+          const status = uploadError?.response?.status;
+          const reason = uploadError?.response?.data?.error?.message || uploadError.message;
+          console.error("Cloudinary upload failed:", status || "ERR", reason);
+          if (status === 401 || status === 403) {
+            // Fall back to compact WebP data URI if the Cloudinary API key lacks create permission.
+            return img;
+          }
+          throw uploadError;
+        }
+      })
     );
 
     const photoCount = uploadedPreviews.length || safeAngles.length;
