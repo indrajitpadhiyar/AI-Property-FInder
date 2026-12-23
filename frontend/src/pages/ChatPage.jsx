@@ -7,13 +7,32 @@ const quickPrompts = [
   'Please share floor plan & 3D tour details.',
 ]
 
+function threadParty(thread) {
+  if (thread?.isOwnerView) {
+    return {
+      name: thread.buyerName || 'Property Seeker',
+      role: 'Buyer Inquiry',
+      photo: thread.buyerPhoto || defaultBroker.photo,
+      badge: 'Buyer',
+    }
+  }
+  return {
+    name: thread?.brokerName || defaultBroker.name,
+    role: thread?.brokerRole || defaultBroker.role,
+    photo: thread?.brokerPhoto || defaultBroker.photo,
+    badge: 'Verified Broker',
+  }
+}
+
 export default function ChatPage({
   session,
   inquiries = [],
+  activeInquiryId = '',
   activeProperty,
   socketConnected = false,
   brokerTyping = false,
-  onSelectProperty,
+  onSelectThread,
+  onMarkRead,
   onSendMessage,
   onNavigateLogin,
   onNavigateInquiries,
@@ -24,8 +43,14 @@ export default function ChatPage({
   const [error, setError] = useState('')
   const bottomRef = useRef(null)
 
-  const activeThread = activeProperty
-    ? inquiries.find((item) => item.propertyId === activeProperty.id) || {
+  const matchedInquiry =
+    (activeInquiryId && inquiries.find((item) => item.id === activeInquiryId)) ||
+    (activeProperty && inquiries.find((item) => item.propertyId === activeProperty.id && !item.isOwnerView)) ||
+    (activeProperty && inquiries.find((item) => item.propertyId === activeProperty.id)) ||
+    null
+
+  const activeThread = matchedInquiry || (activeProperty
+    ? {
         propertyId: activeProperty.id,
         propertyTitle: activeProperty.title,
         propertyLocation: activeProperty.location,
@@ -33,6 +58,7 @@ export default function ChatPage({
         brokerName: activeProperty.broker?.name || defaultBroker.name,
         brokerRole: activeProperty.broker?.role || defaultBroker.role,
         brokerPhoto: activeProperty.broker?.photo || defaultBroker.photo,
+        isOwnerView: false,
         messages: [
           {
             sender: 'broker',
@@ -41,7 +67,15 @@ export default function ChatPage({
           },
         ],
       }
-    : inquiries[0] || null
+    : inquiries[0] || null)
+
+  const partner = activeThread ? threadParty(activeThread) : null
+
+  useEffect(() => {
+    if (activeThread?.id && (activeThread.unreadCount || 0) > 0) {
+      onMarkRead?.(activeThread.id)
+    }
+  }, [activeThread?.id, activeThread?.unreadCount, onMarkRead])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -59,6 +93,7 @@ export default function ChatPage({
     setText('')
     try {
       await onSendMessage({
+        inquiryId: activeThread.id,
         propertyId: activeThread.propertyId,
         propertyTitle: activeThread.propertyTitle,
         propertyLocation: activeThread.propertyLocation,
@@ -108,7 +143,7 @@ export default function ChatPage({
         <aside className="flex max-h-[calc(100dvh-7.5rem)] flex-col rounded-3xl border border-slate-200/80 bg-white p-4 shadow-lg shadow-sky-950/5">
           <div className="flex items-center justify-between border-b border-ink/10 pb-3">
             <div>
-              <h2 className="text-base font-bold">Property Chats</h2>
+              <h2 className="text-base font-bold">Inquiry Chats</h2>
               <p className="text-xs text-ink/60">{inquiries.length} active conversation{inquiries.length === 1 ? '' : 's'}</p>
             </div>
             <button
@@ -123,27 +158,37 @@ export default function ChatPage({
           <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
             {inquiries.length === 0 && !activeThread && (
               <p className="rounded-2xl bg-slate-50 p-4 text-xs text-ink/65">
-                No conversations yet. Open any property to start chatting with its broker.
+                No conversations yet. Open any property to start chatting with its owner or broker.
               </p>
             )}
             {inquiries.map((thread) => {
-              const isSelected = activeThread?.propertyId === thread.propertyId
+              const info = threadParty(thread)
+              const isSelected = activeThread?.id
+                ? activeThread.id === thread.id
+                : activeThread?.propertyId === thread.propertyId
               return (
                 <button
-                  key={thread.propertyId}
+                  key={thread.id || thread.propertyId}
                   type="button"
-                  onClick={() => onSelectProperty(thread.propertyId)}
+                  onClick={() => onSelectThread?.(thread)}
                   className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3 text-left transition ${
                     isSelected ? 'bg-ink text-white shadow-sm' : 'bg-slate-50/80 hover:bg-sky-50'
                   }`}
                 >
                   <img
-                    src={thread.brokerPhoto || defaultBroker.photo}
-                    alt={thread.brokerName}
+                    src={info.photo}
+                    alt={info.name}
                     className="size-11 shrink-0 rounded-full object-cover ring-2 ring-white/40"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{thread.brokerName}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-semibold">{info.name}</p>
+                      {(thread.unreadCount || 0) > 0 && (
+                        <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {thread.unreadCount}
+                        </span>
+                      )}
+                    </div>
                     <p className={`truncate text-xs font-medium ${isSelected ? 'text-sky-200' : 'text-sky-800'}`}>
                       {thread.propertyTitle}
                     </p>
@@ -159,21 +204,21 @@ export default function ChatPage({
 
         {/* Full-Page Chat Box */}
         <section className="flex h-[calc(100dvh-7.5rem)] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl shadow-sky-950/5">
-          {activeThread ? (
+          {activeThread && partner ? (
             <>
               {/* Chat Header */}
               <header className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 bg-white px-5 py-4">
                 <div className="flex min-w-0 items-center gap-3.5">
                   <img
-                    src={activeThread.brokerPhoto || defaultBroker.photo}
-                    alt={activeThread.brokerName}
+                    src={partner.photo}
+                    alt={partner.name}
                     className="size-12 shrink-0 rounded-full object-cover ring-2 ring-sky-100"
                   />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="truncate text-base font-bold">{activeThread.brokerName}</h1>
+                      <h1 className="truncate text-base font-bold">{partner.name}</h1>
                       <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                        Verified Broker
+                        {partner.badge}
                       </span>
                       <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         socketConnected ? 'bg-sky-50 text-sky-800' : 'bg-slate-100 text-slate-600'
@@ -182,7 +227,7 @@ export default function ChatPage({
                         {socketConnected ? 'Live' : 'Connecting'}
                       </span>
                     </div>
-                    <p className="truncate text-xs text-ink/65">{activeThread.brokerRole}</p>
+                    <p className="truncate text-xs text-ink/65">{partner.role}</p>
                     <p className="mt-0.5 truncate text-xs font-semibold text-sky-800">
                       Property: {activeThread.propertyTitle}
                       {activeThread.propertyPrice ? ` • ${activeThread.propertyPrice}` : ''}
@@ -211,22 +256,22 @@ export default function ChatPage({
               {/* Messages List */}
               <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/60 p-5">
                 {(activeThread.messages || []).map((msg, idx) => {
-                  const isUser = msg.sender === 'user'
+                  const isMine = activeThread.isOwnerView ? msg.sender === 'broker' : msg.sender === 'user'
                   return (
                     <div
                       key={`${msg.createdAt || idx}-${idx}`}
-                      className={`flex items-end gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
+                      className={`flex items-end gap-2.5 ${isMine ? 'justify-end' : 'justify-start'}`}
                     >
-                      {!isUser && (
+                      {!isMine && (
                         <img
-                          src={activeThread.brokerPhoto || defaultBroker.photo}
-                          alt={activeThread.brokerName}
+                          src={partner.photo}
+                          alt={partner.name}
                           className="size-7 shrink-0 rounded-full object-cover"
                         />
                       )}
                       <div
                         className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-xs ${
-                          isUser
+                          isMine
                             ? 'rounded-br-sm bg-[#1d6ef5] text-white'
                             : 'rounded-bl-sm border border-slate-200/80 bg-white text-ink'
                         }`}
@@ -239,12 +284,12 @@ export default function ChatPage({
                 {brokerTyping && (
                   <div className="flex items-end gap-2.5">
                     <img
-                      src={activeThread.brokerPhoto || defaultBroker.photo}
-                      alt={activeThread.brokerName}
+                      src={partner.photo}
+                      alt={partner.name}
                       className="size-7 shrink-0 rounded-full object-cover"
                     />
                     <div className="rounded-2xl rounded-bl-sm border border-slate-200/80 bg-white px-4 py-2.5 text-xs font-medium text-ink/60 shadow-xs">
-                      {activeThread.brokerName} is typing...
+                      {partner.name} is typing...
                     </div>
                   </div>
                 )}
@@ -283,7 +328,7 @@ export default function ChatPage({
                   type="text"
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                  placeholder={`Message ${activeThread.brokerName} about ${activeThread.propertyTitle}...`}
+                  placeholder={`Message ${partner.name} about ${activeThread.propertyTitle}...`}
                   aria-label="Chat message"
                   maxLength={2000}
                   className="min-w-0 flex-1 rounded-full border border-ink/20 bg-slate-50 px-4 py-3 text-sm text-ink placeholder:text-ink/50 focus:bg-white focus:outline-2 focus:outline-sky-700"
@@ -301,7 +346,7 @@ export default function ChatPage({
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
               <h2 className="text-xl font-bold">Select a property to start chatting</h2>
               <p className="mt-2 max-w-md text-sm text-ink/65">
-                Choose any listing on the Properties page and click Chat / Inquire to speak directly with its broker.
+                Choose any listing on the Properties page and click Chat / Inquire to speak directly with its owner or broker.
               </p>
               <button
                 type="button"

@@ -12,6 +12,9 @@ const messageSchema = new mongoose.Schema(
 const inquirySchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", index: true, default: null },
+    buyerName: { type: String, trim: true, default: "" },
+    buyerPhoto: { type: String, trim: true, default: "" },
     propertyId: { type: String, required: true, trim: true },
     propertyTitle: { type: String, required: true, trim: true, maxlength: 140 },
     propertyLocation: { type: String, trim: true, default: "" },
@@ -20,6 +23,8 @@ const inquirySchema = new mongoose.Schema(
     brokerRole: { type: String, trim: true, default: "Verified Property Advisor" },
     brokerPhoto: { type: String, trim: true, default: "" },
     lastMessage: { type: String, trim: true, default: "" },
+    unreadByOwner: { type: Number, default: 0 },
+    unreadByUser: { type: Number, default: 0 },
     messages: { type: [messageSchema], default: [] },
   },
   { timestamps: true }

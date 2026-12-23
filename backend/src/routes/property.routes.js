@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import Inquiry from "../model/inquiry.model.js";
@@ -11,8 +12,10 @@ const allowedFurnishing = new Set(["Unfurnished", "Semi-Furnished", "Fully Furni
 const allowedPresets = new Set(["exterior_orbit", "interior_walkthrough", "full_tour"]);
 
 function serializeProperty(doc) {
+  const ownerDoc = doc.owner && typeof doc.owner === "object" && doc.owner.username ? doc.owner : null;
   return {
     id: doc.id,
+    ownerId: ownerDoc ? ownerDoc.id : doc.owner ? String(doc.owner) : "",
     title: doc.title,
     location: doc.location,
     city: doc.city,
@@ -24,6 +27,13 @@ function serializeProperty(doc) {
     furnishing: doc.furnishing,
     highlights: doc.highlights,
     description: doc.description,
+    broker: ownerDoc
+      ? {
+          name: ownerDoc.username,
+          role: "Property Owner",
+          photo: ownerDoc.avatar || "",
+        }
+      : undefined,
     model3d: {
       enabled: Boolean(doc.model3d?.enabled ?? true),
       capturePreset: doc.model3d?.capturePreset || "full_tour",
@@ -38,7 +48,10 @@ function serializeProperty(doc) {
 
 router.get("/properties", async (req, res, next) => {
   try {
-    const items = await Property.find().sort({ createdAt: -1 }).limit(50);
+    const items = await Property.find()
+      .populate("owner", "username avatar")
+      .sort({ createdAt: -1 })
+      .limit(50);
     return res.json({
       properties: items.map(serializeProperty),
     });
@@ -161,9 +174,15 @@ router.post("/properties", requireAuth, async (req, res, next) => {
   }
 });
 
-function serializeInquiry(doc) {
+export function serializeInquiry(doc, viewerId) {
+  const isOwnerView = Boolean(doc.owner && viewerId && String(doc.owner) === String(viewerId));
   return {
     id: doc.id,
+    userId: String(doc.user),
+    ownerId: doc.owner ? String(doc.owner) : "",
+    isOwnerView,
+    buyerName: doc.buyerName || "Property Seeker",
+    buyerPhoto: doc.buyerPhoto || "",
     propertyId: doc.propertyId,
     propertyTitle: doc.propertyTitle,
     propertyLocation: doc.propertyLocation,
@@ -172,6 +191,7 @@ function serializeInquiry(doc) {
     brokerRole: doc.brokerRole,
     brokerPhoto: doc.brokerPhoto,
     lastMessage: doc.lastMessage,
+    unreadCount: isOwnerView ? doc.unreadByOwner || 0 : doc.unreadByUser || 0,
     messages: doc.messages || [],
     updatedAt: doc.updatedAt,
     createdAt: doc.createdAt,
@@ -180,8 +200,36 @@ function serializeInquiry(doc) {
 
 router.get("/inquiries", requireAuth, async (req, res, next) => {
   try {
-    const items = await Inquiry.find({ user: req.userId }).sort({ updatedAt: -1 }).limit(50);
-    return res.json({ inquiries: items.map(serializeInquiry) });
+    const items = await Inquiry.find({
+      $or: [{ user: req.userId }, { owner: req.userId }],
+    })
+      .sort({ updatedAt: -1 })
+      .limit(50);
+    return res.json({ inquiries: items.map((doc) => serializeInquiry(doc, req.userId)) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post("/inquiries/:id/read", requireAuth, async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid inquiry ID." });
+    }
+    const inquiry = await Inquiry.findOne({
+      _id: req.params.id,
+      $or: [{ user: req.userId }, { owner: req.userId }],
+    });
+    if (!inquiry) {
+      return res.status(404).json({ message: "Inquiry not found." });
+    }
+    if (inquiry.owner && String(inquiry.owner) === String(req.userId)) {
+      inquiry.unreadByOwner = 0;
+    } else {
+      inquiry.unreadByUser = 0;
+    }
+    await inquiry.save();
+    return res.json({ inquiry: serializeInquiry(inquiry, req.userId) });
   } catch (error) {
     return next(error);
   }
@@ -205,47 +253,56 @@ router.post("/inquiries", requireAuth, async (req, res, next) => {
     }
 
     const cleanMessage = typeof message === "string" ? message.trim() : "";
+    let propertyDoc = null;
+    if (mongoose.Types.ObjectId.isValid(propertyId.trim())) {
+      propertyDoc = await Property.findById(propertyId.trim()).populate("owner", "username avatar");
+    }
+    const ownerId = propertyDoc?.owner?.id || (propertyDoc?.owner ? String(propertyDoc.owner) : null);
+    const resolvedBrokerName = propertyDoc?.owner?.username || String(brokerName).trim() || "LandHub Advisor";
+    const resolvedBrokerRole = propertyDoc?.owner ? "Property Owner" : String(brokerRole).trim() || "Verified Property Advisor";
+    const resolvedBrokerPhoto = propertyDoc?.owner?.avatar || String(brokerPhoto).trim();
+
     let inquiry = await Inquiry.findOne({ user: req.userId, propertyId: propertyId.trim() });
 
     if (!inquiry) {
       const initialMessages = cleanMessage
-        ? [
-            { sender: "user", text: cleanMessage, createdAt: new Date() },
-            {
-              sender: "broker",
-              text: `Hi! Thanks for your inquiry about ${propertyTitle.trim()}. I'm ${brokerName} — how can I help you with a visit or details?`,
-              createdAt: new Date(),
-            },
-          ]
+        ? [{ sender: "user", text: cleanMessage, createdAt: new Date() }]
         : [
             {
               sender: "broker",
-              text: `Hi! I'm ${brokerName}. Feel free to ask anything about ${propertyTitle.trim()}!`,
+              text: `Hi! I'm ${resolvedBrokerName}. Feel free to ask anything about ${propertyTitle.trim()}!`,
               createdAt: new Date(),
             },
           ];
 
       inquiry = await Inquiry.create({
         user: req.userId,
+        owner: ownerId,
+        buyerName: req.user?.username || "Property Seeker",
+        buyerPhoto: req.user?.avatar || "",
         propertyId: propertyId.trim(),
         propertyTitle: propertyTitle.trim(),
         propertyLocation: String(propertyLocation).trim(),
         propertyPrice: String(propertyPrice).trim(),
-        brokerName: String(brokerName).trim() || "LandHub Advisor",
-        brokerRole: String(brokerRole).trim() || "Verified Property Advisor",
-        brokerPhoto: String(brokerPhoto).trim(),
+        brokerName: resolvedBrokerName,
+        brokerRole: resolvedBrokerRole,
+        brokerPhoto: resolvedBrokerPhoto,
         lastMessage: initialMessages[initialMessages.length - 1].text,
+        unreadByOwner: cleanMessage && ownerId && String(ownerId) !== String(req.userId) ? 1 : 0,
         messages: initialMessages,
       });
     } else if (cleanMessage) {
       inquiry.messages.push({ sender: "user", text: cleanMessage, createdAt: new Date() });
       inquiry.lastMessage = cleanMessage;
+      if (inquiry.owner && String(inquiry.owner) !== String(req.userId)) {
+        inquiry.unreadByOwner = (inquiry.unreadByOwner || 0) + 1;
+      }
       await inquiry.save();
     }
 
     return res.status(201).json({
       message: "Inquiry saved.",
-      inquiry: serializeInquiry(inquiry),
+      inquiry: serializeInquiry(inquiry, req.userId),
     });
   } catch (error) {
     return next(error);
@@ -270,39 +327,51 @@ router.post("/chat/messages", requireAuth, async (req, res, next) => {
     }
 
     const cleanText = text.trim();
-    let inquiry = await Inquiry.findOne({ user: req.userId, propertyId: propertyId.trim() });
+    const { inquiryId } = req.body ?? {};
+    let inquiry =
+      inquiryId && mongoose.Types.ObjectId.isValid(inquiryId)
+        ? await Inquiry.findOne({ _id: inquiryId, $or: [{ user: req.userId }, { owner: req.userId }] })
+        : await Inquiry.findOne({ user: req.userId, propertyId: propertyId.trim() });
 
     if (!inquiry) {
+      let propertyDoc = null;
+      if (mongoose.Types.ObjectId.isValid(propertyId.trim())) {
+        propertyDoc = await Property.findById(propertyId.trim()).populate("owner", "username avatar");
+      }
+      const ownerId = propertyDoc?.owner?.id || (propertyDoc?.owner ? String(propertyDoc.owner) : null);
       inquiry = await Inquiry.create({
         user: req.userId,
+        owner: ownerId,
+        buyerName: req.user?.username || "Property Seeker",
+        buyerPhoto: req.user?.avatar || "",
         propertyId: propertyId.trim(),
         propertyTitle: String(propertyTitle).trim(),
         propertyLocation: String(propertyLocation).trim(),
         propertyPrice: String(propertyPrice).trim(),
-        brokerName: String(brokerName).trim() || "LandHub Advisor",
-        brokerRole: String(brokerRole).trim() || "Verified Property Advisor",
-        brokerPhoto: String(brokerPhoto).trim(),
+        brokerName: propertyDoc?.owner?.username || String(brokerName).trim() || "LandHub Advisor",
+        brokerRole: propertyDoc?.owner ? "Property Owner" : String(brokerRole).trim() || "Verified Property Advisor",
+        brokerPhoto: propertyDoc?.owner?.avatar || String(brokerPhoto).trim(),
         lastMessage: cleanText,
-        messages: [
-          { sender: "user", text: cleanText, createdAt: new Date() },
-          {
-            sender: "broker",
-            text: `Thanks for reaching out about ${String(propertyTitle).trim()}! I've received your message and will share details shortly.`,
-            createdAt: new Date(),
-          },
-        ],
+        unreadByOwner: ownerId && String(ownerId) !== String(req.userId) ? 1 : 0,
+        messages: [{ sender: "user", text: cleanText, createdAt: new Date() }],
       });
-      inquiry.lastMessage = inquiry.messages[inquiry.messages.length - 1].text;
-      await inquiry.save();
     } else {
-      inquiry.messages.push({ sender: "user", text: cleanText, createdAt: new Date() });
+      const isOwnerSender = Boolean(inquiry.owner && String(inquiry.owner) === String(req.userId));
+      inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: cleanText, createdAt: new Date() });
       inquiry.lastMessage = cleanText;
+      if (isOwnerSender) {
+        inquiry.unreadByUser = (inquiry.unreadByUser || 0) + 1;
+        inquiry.unreadByOwner = 0;
+      } else if (inquiry.owner) {
+        inquiry.unreadByOwner = (inquiry.unreadByOwner || 0) + 1;
+        inquiry.unreadByUser = 0;
+      }
       await inquiry.save();
     }
 
     return res.status(201).json({
       message: "Message sent.",
-      inquiry: serializeInquiry(inquiry),
+      inquiry: serializeInquiry(inquiry, req.userId),
     });
   } catch (error) {
     return next(error);

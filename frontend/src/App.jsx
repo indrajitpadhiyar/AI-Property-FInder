@@ -54,7 +54,12 @@ function writeStoredList(key, list) {
 
 function mergeInquiryThread(list, incoming) {
   if (!incoming?.propertyId) return list
-  return [incoming, ...list.filter((item) => item.propertyId !== incoming.propertyId)]
+  return [
+    incoming,
+    ...list.filter((item) =>
+      incoming.id && item.id ? item.id !== incoming.id : item.propertyId !== incoming.propertyId
+    ),
+  ]
 }
 
 export default function App() {
@@ -72,6 +77,7 @@ export default function App() {
   const [propertyQuery, setPropertyQuery] = useState('')
   const [socketConnected, setSocketConnected] = useState(false)
   const [typingPropertyId, setTypingPropertyId] = useState('')
+  const [chatNotification, setChatNotification] = useState(null)
   const socketRef = useRef(null)
 
   const navigate = useCallback((url) => {
@@ -312,10 +318,15 @@ export default function App() {
     socket.on('chat:broker_typing', ({ propertyId, isTyping } = {}) => {
       setTypingPropertyId(isTyping && propertyId ? propertyId : '')
     })
+    socket.on('chat:notification', (notif) => {
+      if (!notif?.propertyTitle) return
+      setChatNotification(notif)
+    })
 
     return () => {
       setSocketConnected(false)
       setTypingPropertyId('')
+      setChatNotification(null)
       socket.disconnect()
       if (socketRef.current === socket) {
         socketRef.current = null
@@ -410,7 +421,9 @@ export default function App() {
     )
   }
   if (effectivePath === '/chat') {
-    const requestedPropertyId = new URLSearchParams(search).get('property') || ''
+    const params = new URLSearchParams(search)
+    const requestedInquiryId = params.get('inquiry') || ''
+    const requestedPropertyId = params.get('property') || ''
     const activeProperty =
       propertyCatalog.find((p) => p.id === requestedPropertyId) ||
       featuredDetailProperties.find((p) => p.id === requestedPropertyId) ||
@@ -419,10 +432,20 @@ export default function App() {
       <ChatPage
         session={session}
         inquiries={inquiries}
+        activeInquiryId={requestedInquiryId}
         activeProperty={activeProperty}
         socketConnected={socketConnected}
         brokerTyping={Boolean(activeProperty ? typingPropertyId === activeProperty.id : typingPropertyId && inquiries[0]?.propertyId === typingPropertyId)}
-        onSelectProperty={(id) => navigate(`/chat?property=${encodeURIComponent(id)}`)}
+        onSelectThread={(thread) =>
+          navigate(
+            thread.id
+              ? `/chat?inquiry=${encodeURIComponent(thread.id)}&property=${encodeURIComponent(thread.propertyId)}`
+              : `/chat?property=${encodeURIComponent(thread.propertyId)}`
+          )
+        }
+        onMarkRead={(inquiryId) => {
+          if (inquiryId) socketRef.current?.emit('chat:mark_read', { inquiryId })
+        }}
         onSendMessage={handleSendChatMessage}
         onNavigateLogin={() => navigate('/login')}
         onNavigateInquiries={() => navigate('/account?tab=inquiries')}
@@ -453,7 +476,13 @@ export default function App() {
         savedIds={savedIds}
         inquiries={inquiries}
         onToggleSave={toggleSave}
-        onOpenChatById={(propertyId) => navigate(`/chat?property=${encodeURIComponent(propertyId)}`)}
+        onOpenChatByThread={(inq) =>
+          navigate(
+            inq.id
+              ? `/chat?inquiry=${encodeURIComponent(inq.id)}&property=${encodeURIComponent(inq.propertyId)}`
+              : `/chat?property=${encodeURIComponent(inq.propertyId)}`
+          )
+        }
         onUserUpdate={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
         onLogout={handleLogout}
         onNavigateLogin={() => navigate('/login')}
@@ -465,6 +494,7 @@ export default function App() {
   }
 
   const showPageFooter = effectivePath !== '/' && effectivePath !== '/login' && effectivePath !== '/chat'
+  const unreadInquiryCount = inquiries.reduce((sum, item) => sum + (item.unreadCount || 0), 0)
 
   return (
     <div onClick={followLink}>
@@ -473,12 +503,63 @@ export default function App() {
         search={search}
         session={session}
         savedCount={savedIds.length}
+        unreadCount={unreadInquiryCount}
         onLogout={handleLogout}
         propertyQuery={propertyQuery}
         onPropertyQueryChange={setPropertyQuery}
       />
       {content}
       {showPageFooter && <Footer isHome={false} />}
+
+      {chatNotification && (
+        <div
+          role="status"
+          className="fixed right-4 bottom-4 z-50 flex w-[min(92vw,360px)] items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-ink shadow-2xl shadow-sky-950/20"
+        >
+          {chatNotification.senderPhoto ? (
+            <img
+              src={chatNotification.senderPhoto}
+              alt={chatNotification.senderName}
+              className="size-10 shrink-0 rounded-full object-cover"
+            />
+          ) : (
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1d6ef5] text-sm font-bold text-white">
+              {(chatNotification.senderName || 'U').slice(0, 1).toUpperCase()}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-[#1d6ef5]">
+              New Inquiry • {chatNotification.propertyTitle}
+            </p>
+            <p className="truncate text-sm font-semibold">{chatNotification.senderName}</p>
+            <p className="mt-0.5 line-clamp-2 text-xs text-ink/70">{chatNotification.text}</p>
+            <div className="mt-2.5 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = chatNotification
+                  setChatNotification(null)
+                  navigate(
+                    target.inquiryId
+                      ? `/chat?inquiry=${encodeURIComponent(target.inquiryId)}&property=${encodeURIComponent(target.propertyId)}`
+                      : `/chat?property=${encodeURIComponent(target.propertyId)}`
+                  )
+                }}
+                className="cursor-pointer rounded-full bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-900"
+              >
+                Open Chat →
+              </button>
+              <button
+                type="button"
+                onClick={() => setChatNotification(null)}
+                className="cursor-pointer text-xs font-medium text-ink/60 hover:text-ink"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

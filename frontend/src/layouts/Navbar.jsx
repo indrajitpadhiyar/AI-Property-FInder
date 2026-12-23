@@ -13,6 +13,7 @@ export default function Navbar({
   search = '',
   session,
   savedCount = 0,
+  unreadCount = 0,
   onLogout,
   propertyQuery = '',
   onPropertyQueryChange,
@@ -203,6 +204,11 @@ export default function Navbar({
                           </span>
                         )}
                         <span className="hidden max-w-24 truncate sm:inline">{session.user.username}</span>
+                        {unreadCount > 0 && (
+                          <span className="flex min-w-4.5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] leading-4 font-bold text-white">
+                            {unreadCount > 9 ? '9+' : unreadCount}
+                          </span>
+                        )}
                       </button>
 
                       {menuOpen && (
@@ -220,6 +226,18 @@ export default function Navbar({
                             }`}
                           >
                             Profile &amp; Account
+                          </a>
+                          <a
+                            href="/account?tab=inquiries"
+                            onClick={() => setMenuOpen(false)}
+                            className="mt-0.5 flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium transition hover:bg-sky-50"
+                          >
+                            <span>My Inquiries</span>
+                            {unreadCount > 0 && (
+                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                {unreadCount}
+                              </span>
+                            )}
                           </a>
                           <button
                             type="button"

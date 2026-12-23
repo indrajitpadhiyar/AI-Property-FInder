@@ -1,27 +1,13 @@
+import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 import { allowedOrigins } from "../../app.js";
 import { JWT_SECRET } from "../env/env.js";
 import Inquiry from "../model/inquiry.model.js";
+import Property from "../model/property.model.js";
 import User from "../model/user.model.js";
+import { serializeInquiry } from "../routes/property.routes.js";
 import { AUTH_COOKIE_NAME, getCookieValue } from "../utils/cookies.js";
-
-function serializeInquiry(doc) {
-  return {
-    id: doc.id,
-    propertyId: doc.propertyId,
-    propertyTitle: doc.propertyTitle,
-    propertyLocation: doc.propertyLocation,
-    propertyPrice: doc.propertyPrice,
-    brokerName: doc.brokerName,
-    brokerRole: doc.brokerRole,
-    brokerPhoto: doc.brokerPhoto,
-    lastMessage: doc.lastMessage,
-    messages: doc.messages || [],
-    updatedAt: doc.updatedAt,
-    createdAt: doc.createdAt,
-  };
-}
 
 function buildBrokerReply({ brokerName, propertyTitle, userText }) {
   const lower = userText.toLowerCase();
@@ -67,6 +53,7 @@ export function attachChatSocket(httpServer) {
         return next(new Error("User no longer exists"));
       }
       socket.userId = user.id;
+      socket.user = user;
       return next();
     } catch {
       return next(new Error("Invalid or expired token"));
@@ -83,6 +70,28 @@ export function attachChatSocket(httpServer) {
       }
     });
 
+    socket.on("chat:mark_read", async ({ inquiryId } = {}) => {
+      try {
+        if (!inquiryId || !mongoose.Types.ObjectId.isValid(inquiryId)) return;
+        const inquiry = await Inquiry.findOne({
+          _id: inquiryId,
+          $or: [{ user: socket.userId }, { owner: socket.userId }],
+        });
+        if (!inquiry) return;
+        if (inquiry.owner && String(inquiry.owner) === String(socket.userId)) {
+          inquiry.unreadByOwner = 0;
+        } else {
+          inquiry.unreadByUser = 0;
+        }
+        await inquiry.save();
+        io.to(userRoom).emit("chat:inquiry_updated", {
+          inquiry: serializeInquiry(inquiry, socket.userId),
+        });
+      } catch {
+        // Ignore read-receipt errors.
+      }
+    });
+
     socket.on("chat:send", async (payload, ack) => {
       const reply = (res) => {
         if (typeof ack === "function") ack(res);
@@ -90,6 +99,7 @@ export function attachChatSocket(httpServer) {
 
       try {
         const {
+          inquiryId,
           propertyId,
           propertyTitle = "Property Inquiry",
           propertyLocation = "",
@@ -107,52 +117,95 @@ export function attachChatSocket(httpServer) {
         const cleanPropertyId = propertyId.trim();
         const cleanText = text.trim().slice(0, 2000);
         const cleanTitle = String(propertyTitle).trim() || "Property Inquiry";
-        const cleanBrokerName = String(brokerName).trim() || "LandHub Advisor";
 
-        let inquiry = await Inquiry.findOne({ user: socket.userId, propertyId: cleanPropertyId });
+        let inquiry =
+          inquiryId && mongoose.Types.ObjectId.isValid(inquiryId)
+            ? await Inquiry.findOne({ _id: inquiryId, $or: [{ user: socket.userId }, { owner: socket.userId }] })
+            : await Inquiry.findOne({ user: socket.userId, propertyId: cleanPropertyId });
+
         if (!inquiry) {
+          let propertyDoc = null;
+          if (mongoose.Types.ObjectId.isValid(cleanPropertyId)) {
+            propertyDoc = await Property.findById(cleanPropertyId).populate("owner", "username avatar");
+          }
+          const ownerId = propertyDoc?.owner?.id || (propertyDoc?.owner ? String(propertyDoc.owner) : null);
+          const resolvedBrokerName = propertyDoc?.owner?.username || String(brokerName).trim() || "LandHub Advisor";
+          const resolvedBrokerRole = propertyDoc?.owner ? "Property Owner" : String(brokerRole).trim() || "Verified Property Advisor";
+          const resolvedBrokerPhoto = propertyDoc?.owner?.avatar || String(brokerPhoto).trim();
+
           inquiry = await Inquiry.create({
             user: socket.userId,
+            owner: ownerId,
+            buyerName: socket.user?.username || "Property Seeker",
+            buyerPhoto: socket.user?.avatar || "",
             propertyId: cleanPropertyId,
             propertyTitle: cleanTitle,
             propertyLocation: String(propertyLocation).trim(),
             propertyPrice: String(propertyPrice).trim(),
-            brokerName: cleanBrokerName,
-            brokerRole: String(brokerRole).trim() || "Verified Property Advisor",
-            brokerPhoto: String(brokerPhoto).trim(),
+            brokerName: resolvedBrokerName,
+            brokerRole: resolvedBrokerRole,
+            brokerPhoto: resolvedBrokerPhoto,
             lastMessage: cleanText,
+            unreadByOwner: ownerId && String(ownerId) !== String(socket.userId) ? 1 : 0,
             messages: [{ sender: "user", text: cleanText, createdAt: new Date() }],
           });
         } else {
-          inquiry.messages.push({ sender: "user", text: cleanText, createdAt: new Date() });
+          const isOwnerSender = Boolean(inquiry.owner && String(inquiry.owner) === String(socket.userId));
+          inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: cleanText, createdAt: new Date() });
           inquiry.lastMessage = cleanText;
+          if (isOwnerSender) {
+            inquiry.unreadByUser = (inquiry.unreadByUser || 0) + 1;
+            inquiry.unreadByOwner = 0;
+          } else if (inquiry.owner) {
+            inquiry.unreadByOwner = (inquiry.unreadByOwner || 0) + 1;
+            inquiry.unreadByUser = 0;
+          }
           await inquiry.save();
         }
 
-        const serialized = serializeInquiry(inquiry);
-        io.to(userRoom).emit("chat:inquiry_updated", { inquiry: serialized });
-        reply({ ok: true, inquiry: serialized });
+        const senderSerialized = serializeInquiry(inquiry, socket.userId);
+        io.to(userRoom).emit("chat:inquiry_updated", { inquiry: senderSerialized });
+        reply({ ok: true, inquiry: senderSerialized });
 
-        // Real-time broker typing + reply
-        io.to(userRoom).emit("chat:broker_typing", { propertyId: cleanPropertyId, isTyping: true });
-        setTimeout(async () => {
-          try {
-            const latest = await Inquiry.findOne({ user: socket.userId, propertyId: cleanPropertyId });
-            if (!latest) return;
-            const brokerReply = buildBrokerReply({
-              brokerName: latest.brokerName,
-              propertyTitle: latest.propertyTitle,
-              userText: cleanText,
-            });
-            latest.messages.push({ sender: "broker", text: brokerReply, createdAt: new Date() });
-            latest.lastMessage = brokerReply;
-            await latest.save();
-            io.to(userRoom).emit("chat:broker_typing", { propertyId: cleanPropertyId, isTyping: false });
-            io.to(userRoom).emit("chat:inquiry_updated", { inquiry: serializeInquiry(latest) });
-          } catch {
-            io.to(userRoom).emit("chat:broker_typing", { propertyId: cleanPropertyId, isTyping: false });
-          }
-        }, 700);
+        const hasRealOwner = Boolean(inquiry.owner && String(inquiry.owner) !== String(inquiry.user));
+
+        if (hasRealOwner) {
+          const isOwnerSender = String(inquiry.owner) === String(socket.userId);
+          const recipientId = isOwnerSender ? String(inquiry.user) : String(inquiry.owner);
+          const recipientRoom = `user:${recipientId}`;
+          const recipientSerialized = serializeInquiry(inquiry, recipientId);
+
+          io.to(recipientRoom).emit("chat:inquiry_updated", { inquiry: recipientSerialized });
+          io.to(recipientRoom).emit("chat:notification", {
+            inquiryId: inquiry.id,
+            propertyId: inquiry.propertyId,
+            propertyTitle: inquiry.propertyTitle,
+            senderName: socket.user?.username || (isOwnerSender ? inquiry.brokerName : inquiry.buyerName),
+            senderPhoto: socket.user?.avatar || (isOwnerSender ? inquiry.brokerPhoto : inquiry.buyerPhoto),
+            text: cleanText,
+          });
+        } else {
+          // Demo catalog property without a separate real owner: simulate broker reply
+          io.to(userRoom).emit("chat:broker_typing", { propertyId: cleanPropertyId, isTyping: true });
+          setTimeout(async () => {
+            try {
+              const latest = await Inquiry.findById(inquiry.id);
+              if (!latest) return;
+              const brokerReply = buildBrokerReply({
+                brokerName: latest.brokerName,
+                propertyTitle: latest.propertyTitle,
+                userText: cleanText,
+              });
+              latest.messages.push({ sender: "broker", text: brokerReply, createdAt: new Date() });
+              latest.lastMessage = brokerReply;
+              await latest.save();
+              io.to(userRoom).emit("chat:broker_typing", { propertyId: cleanPropertyId, isTyping: false });
+              io.to(userRoom).emit("chat:inquiry_updated", { inquiry: serializeInquiry(latest, socket.userId) });
+            } catch {
+              io.to(userRoom).emit("chat:broker_typing", { propertyId: cleanPropertyId, isTyping: false });
+            }
+          }, 700);
+        }
       } catch {
         return reply({ ok: false, message: "Could not send message." });
       }

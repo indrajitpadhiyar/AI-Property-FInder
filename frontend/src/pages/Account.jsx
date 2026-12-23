@@ -89,7 +89,7 @@ export default function Account({
   savedIds = [],
   inquiries = [],
   onToggleSave,
-  onOpenChatById,
+  onOpenChatByThread,
   onUserUpdate,
   onLogout,
   onNavigateLogin,
@@ -381,44 +381,56 @@ export default function Account({
                 </div>
 
                 <div className="mt-6 space-y-3.5">
-                  {inquiries.map((inq) => (
-                    <div
-                      key={inq.propertyId}
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-ink/10 bg-sky-50/40 p-4 transition hover:bg-sky-50/80"
-                    >
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <img
-                          src={inq.brokerPhoto || defaultBroker.photo}
-                          alt={inq.brokerName}
-                          className="size-13 shrink-0 rounded-full object-cover ring-2 ring-white shadow-xs"
-                        />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-bold text-ink">{inq.brokerName}</p>
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                              Broker
-                            </span>
-                          </div>
-                          <p className="mt-0.5 truncate text-xs font-semibold text-sky-800">
-                            Property: {inq.propertyTitle}
-                            {inq.propertyLocation ? ` • ${inq.propertyLocation}` : ''}
-                            {inq.propertyPrice ? ` (${inq.propertyPrice})` : ''}
-                          </p>
-                          <p className="mt-1 truncate text-xs text-ink/65">
-                            {inq.lastMessage || 'Conversation started'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => onOpenChatById?.(inq.propertyId)}
-                        className="shrink-0 cursor-pointer rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-900"
+                  {inquiries.map((inq) => {
+                    const personName = inq.isOwnerView ? (inq.buyerName || 'Property Seeker') : inq.brokerName
+                    const personPhoto = inq.isOwnerView ? (inq.buyerPhoto || defaultBroker.photo) : (inq.brokerPhoto || defaultBroker.photo)
+                    const badgeLabel = inq.isOwnerView ? 'Buyer Inquiry' : 'Broker'
+                    return (
+                      <div
+                        key={inq.id || inq.propertyId}
+                        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-ink/10 bg-sky-50/40 p-4 transition hover:bg-sky-50/80"
                       >
-                        Open Chat →
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <img
+                            src={personPhoto}
+                            alt={personName}
+                            className="size-13 shrink-0 rounded-full object-cover ring-2 ring-white shadow-xs"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="truncate text-sm font-bold text-ink">{personName}</p>
+                              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                inq.isOwnerView ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
+                              }`}>
+                                {badgeLabel}
+                              </span>
+                              {(inq.unreadCount || 0) > 0 && (
+                                <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                  {inq.unreadCount} new
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 truncate text-xs font-semibold text-sky-800">
+                              Property: {inq.propertyTitle}
+                              {inq.propertyLocation ? ` • ${inq.propertyLocation}` : ''}
+                              {inq.propertyPrice ? ` (${inq.propertyPrice})` : ''}
+                            </p>
+                            <p className="mt-1 truncate text-xs text-ink/65">
+                              {inq.lastMessage || 'Conversation started'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => onOpenChatByThread?.(inq)}
+                          className="shrink-0 cursor-pointer rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-900"
+                        >
+                          Open Chat →
+                        </button>
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
             ))}
