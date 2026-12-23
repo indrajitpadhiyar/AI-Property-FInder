@@ -23,6 +23,7 @@ import {
   clearStoredToken,
   createOrOpenInquiry,
   deleteInquiry,
+  deleteProperty,
   exchangeGoogleCode,
   fetchCurrentUser,
   fetchInquiries,
@@ -239,6 +240,21 @@ export default function App() {
       }
     },
     [chatNotification, navigate, session]
+  )
+
+  const handleDeleteProperty = useCallback(
+    async (property) => {
+      if (!property?.id || !session?.user) return
+      await deleteProperty(session.token, property.id)
+      setProperties((prev) => prev.filter((item) => item.id !== property.id))
+      setSavedIds((prev) => {
+        if (!prev.includes(property.id)) return prev
+        const next = prev.filter((id) => id !== property.id)
+        writeStoredList(savedKey, next)
+        return next
+      })
+    },
+    [session]
   )
 
   const handleAuthSuccess = useCallback((result) => {
@@ -656,6 +672,7 @@ export default function App() {
           )
         }
         onDeleteInquiry={handleDeleteInquiry}
+        onDeleteProperty={handleDeleteProperty}
         onUserUpdate={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
         onLogout={handleLogout}
         onNavigateLogin={() => navigate('/login')}

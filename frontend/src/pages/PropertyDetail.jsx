@@ -1,6 +1,61 @@
 import { useEffect, useState } from 'react'
-import { defaultBroker } from '../data/properties'
+import { defaultBroker, formatAreaSqFt, formatIndianPrice } from '../data/properties'
 import { apiUrl } from '../lib/auth'
+
+const nearbyCategoryMeta = {
+  highway: { label: 'Highway', iconBg: 'bg-amber-50 text-amber-600 border-amber-200/80' },
+  school: { label: 'School', iconBg: 'bg-sky-50 text-sky-600 border-sky-200/80' },
+  college: { label: 'College', iconBg: 'bg-indigo-50 text-indigo-600 border-indigo-200/80' },
+  mall: { label: 'Mall', iconBg: 'bg-pink-50 text-pink-600 border-pink-200/80' },
+  hospital: { label: 'Hospital', iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-200/80' },
+  transit: { label: 'Transit', iconBg: 'bg-violet-50 text-violet-600 border-violet-200/80' },
+}
+
+function NearbyIcon({ category }) {
+  const cls = 'size-4 shrink-0 fill-none stroke-current'
+  switch (category) {
+    case 'highway':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} strokeWidth="2" aria-hidden="true">
+          <path d="M5 20 9 4M19 20l-4-16M12 6v3M12 13v3" strokeLinecap="round" />
+        </svg>
+      )
+    case 'school':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} strokeWidth="2" aria-hidden="true">
+          <path d="M3 10 12 5l9 5-9 5-9-5Z" strokeLinejoin="round" />
+          <path d="M7 12.5v4.5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-4.5" strokeLinecap="round" />
+        </svg>
+      )
+    case 'college':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} strokeWidth="2" aria-hidden="true">
+          <path d="M3 9 12 4l9 5M4 19h16M6 10v9M10 10v9M14 10v9M18 10v9" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )
+    case 'mall':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} strokeWidth="2" aria-hidden="true">
+          <path d="M6 8h12l-1 12H7L6 8Z" strokeLinejoin="round" />
+          <path d="M9 8V6a3 3 0 0 1 6 0v2" strokeLinecap="round" />
+        </svg>
+      )
+    case 'hospital':
+      return (
+        <svg viewBox="0 0 24 24" className={cls} strokeWidth="2" aria-hidden="true">
+          <rect x="4" y="4" width="16" height="16" rx="3" />
+          <path d="M12 8v8M8 12h8" strokeLinecap="round" />
+        </svg>
+      )
+    default:
+      return (
+        <svg viewBox="0 0 24 24" className={cls} strokeWidth="2" aria-hidden="true">
+          <rect x="6" y="4" width="12" height="14" rx="3" />
+          <path d="M6 12h12M9 18l-2 3M15 18l2 3" strokeLinecap="round" />
+        </svg>
+      )
+  }
+}
 
 export default function PropertyDetail({
   propertyId = '',
@@ -16,6 +71,11 @@ export default function PropertyDetail({
   const [error, setError] = useState('')
   const [activePhoto, setActivePhoto] = useState(0)
   const [viewMode, setViewMode] = useState('photos')
+  const [nearby, setNearby] = useState(() => ({
+    loading: Boolean(propertyId),
+    places: [],
+    coordinates: null,
+  }))
 
   const property = fetchedProperty || cached
   const loading = Boolean(propertyId && !property && !error)
@@ -44,6 +104,30 @@ export default function PropertyDetail({
       cancelled = true
     }
   }, [propertyId, cached])
+
+  useEffect(() => {
+    if (!propertyId) return
+    let cancelled = false
+    fetch(apiUrl(`/api/properties/${encodeURIComponent(propertyId)}/nearby`))
+      .then((res) => (res.ok ? res.json() : { coordinates: null, places: [] }))
+      .then((data) => {
+        if (!cancelled) {
+          setNearby({
+            loading: false,
+            places: Array.isArray(data?.places) ? data.places : [],
+            coordinates: data?.coordinates || null,
+          })
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setNearby({ loading: false, places: [], coordinates: null })
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [propertyId])
 
   if (loading) {
     return (
@@ -255,7 +339,7 @@ export default function PropertyDetail({
                   <p className="text-xs text-ink/60">Configuration</p>
                 </div>
                 <div className="rounded-2xl bg-sky-50/70 p-4">
-                  <p className="text-lg font-bold">{property.area}</p>
+                  <p className="text-lg font-bold">{formatAreaSqFt(property.area)}</p>
                   <p className="text-xs text-ink/60">Area</p>
                 </div>
                 <div className="rounded-2xl bg-sky-50/70 p-4">
@@ -285,41 +369,158 @@ export default function PropertyDetail({
                 </div>
               )}
             </section>
+
+            {/* Location & Map Section */}
+            <section className="rounded-3xl border border-white bg-white p-6 shadow-lg shadow-sky-950/5 sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight">Property Location</h2>
+                  <p className="mt-1 text-sm text-ink/70">
+                    {property.coordinates?.formattedAddress || `${property.location} (${property.city})`}
+                  </p>
+                </div>
+                <a
+                  href={
+                    (property.coordinates || nearby.coordinates)?.lat != null &&
+                    (property.coordinates || nearby.coordinates)?.lng != null
+                      ? `https://www.google.com/maps/search/?api=1&query=${
+                          (property.coordinates || nearby.coordinates).lat
+                        },${(property.coordinates || nearby.coordinates).lng}`
+                      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                          `${property.location}, ${property.city}`
+                        )}`
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-semibold text-[#1d6ef5] hover:bg-sky-100"
+                >
+                  Open in Google Maps ↗
+                </a>
+              </div>
+
+              {(property.coordinates || nearby.coordinates)?.lat != null &&
+              (property.coordinates || nearby.coordinates)?.lng != null ? (
+                <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
+                  <iframe
+                    title={`Map for ${property.title}`}
+                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${
+                      (property.coordinates || nearby.coordinates).lng - 0.01
+                    }%2C${(property.coordinates || nearby.coordinates).lat - 0.008}%2C${
+                      (property.coordinates || nearby.coordinates).lng + 0.01
+                    }%2C${(property.coordinates || nearby.coordinates).lat + 0.008}&layer=mapnik&marker=${
+                      (property.coordinates || nearby.coordinates).lat
+                    }%2C${(property.coordinates || nearby.coordinates).lng}`}
+                    className="h-64 w-full border-0"
+                    loading="lazy"
+                  />
+                </div>
+              ) : (
+                <div className="mt-4 rounded-2xl border border-slate-200/80 bg-sky-50/40 px-4 py-3 text-xs text-ink/65">
+                  Click &ldquo;Open in Google Maps ↗&rdquo; to view {property.location}.
+                </div>
+              )}
+            </section>
           </div>
 
-          <aside className="h-fit rounded-3xl border border-white bg-white p-6 shadow-lg shadow-sky-950/5 sm:p-7">
-            <p className="text-xs font-semibold tracking-wider text-ink/50 uppercase">List Price</p>
-            <p className="mt-1 text-3xl font-bold tracking-tight">{property.priceLabel}</p>
+          <div className="space-y-5">
+            <aside className="rounded-3xl border border-white bg-white p-6 shadow-lg shadow-sky-950/5 sm:p-7">
+              <p className="text-xs font-semibold tracking-wider text-ink/50 uppercase">List Price</p>
+              <p className="mt-1 text-3xl font-bold tracking-tight">
+                {formatIndianPrice(property.priceValue || property.priceLabel, property.category)}
+              </p>
 
-            <div className="mt-5 flex items-center gap-3 rounded-2xl bg-sky-50/70 p-3.5">
-              <img
-                src={broker.photo || defaultBroker.photo}
-                alt={broker.name}
-                referrerPolicy="no-referrer"
-                className="size-11 shrink-0 rounded-full object-cover"
-              />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold">{broker.name}</p>
-                <p className="truncate text-xs text-ink/65">{broker.role}</p>
+              <div className="mt-5 flex items-center gap-3 rounded-2xl bg-sky-50/70 p-3.5">
+                <img
+                  src={broker.photo || defaultBroker.photo}
+                  alt={broker.name}
+                  referrerPolicy="no-referrer"
+                  className="size-11 shrink-0 rounded-full object-cover"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold">{broker.name}</p>
+                  <p className="truncate text-xs text-ink/65">{broker.role}</p>
+                </div>
               </div>
-            </div>
 
-            <div className="mt-5 space-y-2.5">
-              <button
-                type="button"
-                onClick={handleChatClick}
-                className="w-full cursor-pointer rounded-full bg-[#1d6ef5] px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
-              >
-                Message / Inquire Now
-              </button>
-              <a
-                href="/properties"
-                className="block w-full rounded-full border border-ink/15 px-5 py-3 text-center text-sm font-semibold text-ink hover:bg-slate-50"
-              >
-                Browse More Properties
-              </a>
+              <div className="mt-5 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={handleChatClick}
+                  className="w-full cursor-pointer rounded-full bg-[#1d6ef5] px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+                >
+                  Message / Inquire Now
+                </button>
+                <a
+                  href="/properties"
+                  className="block w-full rounded-full border border-ink/15 px-5 py-3 text-center text-sm font-semibold text-ink hover:bg-slate-50"
+                >
+                  Browse More Properties
+                </a>
+              </div>
+            </aside>
+
+            {/* Separate Icon Cards for Highways, Schools, Colleges, Malls, Hospitals, Transit */}
+            <div className="space-y-3">
+              <div className="px-1">
+                <h2 className="text-base font-bold tracking-tight text-slate-900">Nearby Connectivity</h2>
+                <p className="text-[11px] text-ink/60">Separate highlights around this property</p>
+              </div>
+
+              {nearby.loading ? (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {[1, 2, 3, 4].map((idx) => (
+                    <div key={idx} className="h-24 animate-pulse rounded-2xl bg-white/80" />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {Object.entries(nearbyCategoryMeta).map(([key, meta]) => {
+                    const items = nearby.places.filter((p) => p.category === key)
+                    if (items.length === 0 && !['highway', 'school', 'college', 'mall'].includes(key)) {
+                      return null
+                    }
+                    return (
+                      <div
+                        key={key}
+                        className="flex flex-col justify-between rounded-2xl border border-white bg-white p-4 shadow-md shadow-sky-950/5 transition hover:-translate-y-0.5 hover:shadow-lg"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`flex size-9 shrink-0 items-center justify-center rounded-xl border ${meta.iconBg}`}
+                          >
+                            <NearbyIcon category={key} />
+                          </span>
+                          <h3 className="text-xs font-bold tracking-wide text-slate-900 uppercase">
+                            {meta.label}
+                          </h3>
+                        </div>
+
+                        {items.length > 0 ? (
+                          <div className="mt-3 space-y-1.5">
+                            {items.slice(0, 2).map((place, idx) => (
+                              <div
+                                key={`${place.name}-${idx}`}
+                                className="flex items-center justify-between gap-2 text-xs"
+                              >
+                                <span className="truncate font-medium text-slate-700" title={place.name}>
+                                  {place.name}
+                                </span>
+                                <span className="shrink-0 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-[#1d6ef5]">
+                                  {place.distanceLabel}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-3 text-[11px] text-ink/50">No {meta.label.toLowerCase()} within 5 km</p>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
-          </aside>
+          </div>
         </div>
       </div>
     </main>

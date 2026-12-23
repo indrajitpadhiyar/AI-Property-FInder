@@ -42,6 +42,11 @@ const propertySchema = new mongoose.Schema(
     },
     highlights: { type: [String], default: [] },
     description: { type: String, required: true, trim: true, maxlength: 2000 },
+    coordinates: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+      formattedAddress: { type: String, trim: true, default: "" },
+    },
     model3d: { type: model3dSchema, default: () => ({}) },
   },
   { timestamps: true }

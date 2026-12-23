@@ -1,5 +1,7 @@
+import axios from "axios";
 import mongoose from "mongoose";
 import { Router } from "express";
+import { getRedisClient } from "../config/redis.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import Inquiry from "../model/inquiry.model.js";
 import Property from "../model/property.model.js";
@@ -28,6 +30,14 @@ function serializeProperty(doc) {
     furnishing: doc.furnishing,
     highlights: doc.highlights,
     description: doc.description,
+    coordinates:
+      typeof doc.coordinates?.lat === "number" && typeof doc.coordinates?.lng === "number"
+        ? {
+            lat: doc.coordinates.lat,
+            lng: doc.coordinates.lng,
+            formattedAddress: doc.coordinates.formattedAddress || "",
+          }
+        : null,
     image: doc.model3d?.previewPhotos?.[0] || "",
     broker: ownerDoc
       ? {
@@ -77,6 +87,249 @@ router.get("/properties/:id", async (req, res, next) => {
   }
 });
 
+router.delete("/properties/:id", requireAuth, async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid property ID." });
+    }
+    const deleted = await Property.findOneAndDelete({
+      _id: req.params.id,
+      owner: req.userId,
+    });
+    if (!deleted) {
+      return res.status(404).json({ message: "Property not found or not authorized." });
+    }
+    try {
+      const redis = getRedisClient();
+      await redis.del(`nearby:v2:${req.params.id}`);
+    } catch {
+      // Non-fatal cache error
+    }
+    return res.json({ ok: true, id: req.params.id });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+function formatDistance(meters) {
+  if (meters < 1000) return `${meters} m`;
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
+function classifyOverpassElement(tags = {}) {
+  if (
+    tags.highway === "motorway" ||
+    tags.highway === "trunk" ||
+    tags.highway === "primary" ||
+    tags.highway === "secondary"
+  ) {
+    return "highway";
+  }
+  if (tags.amenity === "school") return "school";
+  if (tags.amenity === "college" || tags.amenity === "university") return "college";
+  if (tags.shop === "mall" || tags.shop === "department_store" || tags.shop === "supermarket") {
+    return "mall";
+  }
+  if (tags.amenity === "hospital" || tags.amenity === "clinic") return "hospital";
+  if (
+    tags.railway === "station" ||
+    tags.railway === "subway_entrance" ||
+    tags.amenity === "bus_station" ||
+    tags.public_transport === "station"
+  ) {
+    return "transit";
+  }
+  return null;
+}
+
+async function fetchNominatimNearbyCategory(lat, lng, queryTerm, category) {
+  try {
+    const delta = 0.055; // ~5-6 km bounding box
+    const res = await axios.get("https://nominatim.openstreetmap.org/search", {
+      params: {
+        format: "jsonv2",
+        q: queryTerm,
+        viewbox: `${lng - delta},${lat + delta},${lng + delta},${lat - delta}`,
+        bounded: 1,
+        limit: 3,
+      },
+      headers: { "User-Agent": "LandHub-PropertyFinder/1.0" },
+      timeout: 5000,
+    });
+    const list = Array.isArray(res.data) ? res.data : [];
+    return list
+      .map((entry) => {
+        const elLat = Number(entry.lat);
+        const elLng = Number(entry.lon);
+        const name = String(entry.name || entry.display_name?.split(",")[0] || "").trim();
+        if (!name || !Number.isFinite(elLat) || !Number.isFinite(elLng)) return null;
+        const dist = haversineMeters(lat, lng, elLat, elLng);
+        return {
+          category,
+          name,
+          distanceMeters: dist,
+          distanceLabel: formatDistance(dist),
+        };
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+router.get("/properties/:id/nearby", async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid property ID." });
+    }
+
+    const cacheKey = `nearby:v2:${req.params.id}`;
+    try {
+      const redis = getRedisClient();
+      const cached = await redis.get(cacheKey);
+      if (cached) {
+        return res.json(JSON.parse(cached));
+      }
+    } catch {
+      // Cache miss or unavailable
+    }
+
+    const item = await Property.findById(req.params.id).select("location city coordinates");
+    if (!item) {
+      return res.status(404).json({ message: "Property not found." });
+    }
+
+    let lat = item.coordinates?.lat;
+    let lng = item.coordinates?.lng;
+
+    if (typeof lat !== "number" || typeof lng !== "number") {
+      const geoRes = await axios.get("https://nominatim.openstreetmap.org/search", {
+        params: {
+          format: "jsonv2",
+          limit: 1,
+          q: `${item.location}, ${item.city}`,
+        },
+        headers: { "User-Agent": "LandHub-PropertyFinder/1.0" },
+        timeout: 6000,
+      });
+      const first = Array.isArray(geoRes.data) ? geoRes.data[0] : null;
+      if (first) {
+        lat = Number(first.lat);
+        lng = Number(first.lon);
+      }
+    }
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.json({ coordinates: null, places: [] });
+    }
+
+    const grouped = {
+      highway: new Map(),
+      school: new Map(),
+      college: new Map(),
+      mall: new Map(),
+      hospital: new Map(),
+      transit: new Map(),
+    };
+
+    const addCandidate = (candidate) => {
+      if (!candidate?.category || !candidate?.name) return;
+      const key = candidate.name.toLowerCase();
+      const existing = grouped[candidate.category].get(key);
+      if (!existing || candidate.distanceMeters < existing.distanceMeters) {
+        grouped[candidate.category].set(key, candidate);
+      }
+    };
+
+    try {
+      const query = `
+        [out:json][timeout:10];
+        (
+          way(around:5000,${lat},${lng})["highway"~"^(motorway|trunk|primary|secondary)$"];
+          nwr(around:5000,${lat},${lng})["amenity"~"^(school|college|university|hospital|clinic|bus_station)$"]["name"];
+          nwr(around:5000,${lat},${lng})["shop"~"^(mall|department_store|supermarket)$"]["name"];
+          nwr(around:5000,${lat},${lng})["railway"~"^(station|subway_entrance)$"]["name"];
+        );
+        out center 80;
+      `;
+
+      const overpassRes = await axios.post("https://overpass-api.de/api/interpreter", query, {
+        headers: { "Content-Type": "text/plain", "User-Agent": "LandHub-PropertyFinder/1.0" },
+        timeout: 11000,
+      });
+
+      const elements = Array.isArray(overpassRes.data?.elements) ? overpassRes.data.elements : [];
+      for (const el of elements) {
+        const category = classifyOverpassElement(el.tags);
+        const name = String(el.tags?.name || el.tags?.ref || "").trim();
+        const elLat = el.lat ?? el.center?.lat;
+        const elLng = el.lon ?? el.center?.lon;
+        if (!category || !name || typeof elLat !== "number" || typeof elLng !== "number") continue;
+        const dist = haversineMeters(lat, lng, elLat, elLng);
+        addCandidate({
+          category,
+          name,
+          distanceMeters: dist,
+          distanceLabel: formatDistance(dist),
+        });
+      }
+    } catch {
+      // Fall through to Nominatim fallback below
+    }
+
+    // Fallback to Nominatim bounded search for any missing categories (e.g. if Overpass timed out)
+    const fallbackLookups = [
+      ["school", "school"],
+      ["college", "college"],
+      ["mall", "shopping mall"],
+      ["hospital", "hospital"],
+      ["transit", "railway station"],
+    ].filter(([cat]) => grouped[cat].size === 0);
+
+    if (fallbackLookups.length > 0) {
+      const fallbackResults = await Promise.all(
+        fallbackLookups.map(([cat, term]) => fetchNominatimNearbyCategory(lat, lng, term, cat))
+      );
+      fallbackResults.flat().forEach(addCandidate);
+    }
+
+    const places = Object.values(grouped).flatMap((map) =>
+      Array.from(map.values())
+        .sort((a, b) => a.distanceMeters - b.distanceMeters)
+        .slice(0, 2)
+    );
+
+    const payload = {
+      coordinates: { lat, lng },
+      places,
+    };
+
+    if (places.length > 0) {
+      try {
+        const redis = getRedisClient();
+        await redis.set(cacheKey, JSON.stringify(payload), "EX", 86400);
+      } catch {
+        // Non-fatal cache error
+      }
+    }
+
+    return res.json(payload);
+  } catch {
+    return res.json({ coordinates: null, places: [] });
+  }
+});
+
 router.post("/properties/upload-image", requireAuth, async (req, res) => {
   const image = req.body?.image;
   if (typeof image !== "string" || (!image.startsWith("data:image/") && !image.startsWith("https://"))) {
@@ -106,6 +359,7 @@ router.post("/properties", requireAuth, async (req, res, next) => {
       furnishing,
       highlights,
       description,
+      coordinates,
       model3d,
     } = req.body ?? {};
 
@@ -159,6 +413,25 @@ router.post("/properties", requireAuth, async (req, res, next) => {
 
     const photoCount = uploadedPreviews.length || safeAngles.length;
 
+    const parsedLat = Number(coordinates?.lat);
+    const parsedLng = Number(coordinates?.lng);
+    const safeCoordinates =
+      Number.isFinite(parsedLat) &&
+      Number.isFinite(parsedLng) &&
+      parsedLat >= -90 &&
+      parsedLat <= 90 &&
+      parsedLng >= -180 &&
+      parsedLng <= 180
+        ? {
+            lat: parsedLat,
+            lng: parsedLng,
+            formattedAddress:
+              typeof coordinates?.formattedAddress === "string"
+                ? coordinates.formattedAddress.trim().slice(0, 240)
+                : "",
+          }
+        : undefined;
+
     const created = await Property.create({
       owner: req.userId,
       title: title.trim(),
@@ -172,6 +445,7 @@ router.post("/properties", requireAuth, async (req, res, next) => {
       furnishing: safeFurnishing,
       highlights: safeHighlights,
       description: description.trim(),
+      ...(safeCoordinates ? { coordinates: safeCoordinates } : {}),
       model3d: {
         enabled: photoCount >= 1,
         capturePreset: safePreset,

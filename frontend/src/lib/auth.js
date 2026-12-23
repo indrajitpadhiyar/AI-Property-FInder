@@ -171,3 +171,10 @@ export function deleteInquiry(token, id) {
     token,
   })
 }
+
+export function deleteProperty(token, id) {
+  return apiRequest(`/api/properties/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    token,
+  })
+}

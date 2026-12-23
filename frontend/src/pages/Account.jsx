@@ -2,7 +2,7 @@ import Dashboard from './Dashboard'
 import { useState } from 'react'
 import MobileVerificationModal from '../components/MobileVerificationModal'
 import ModernSelect from '../components/ModernSelect'
-import { defaultBroker, makeBrokerAvatar } from '../data/properties'
+import { defaultBroker, formatAreaSqFt, formatIndianPrice, makeBrokerAvatar } from '../data/properties'
 import {
   changePassword,
   submitIdVerification,
@@ -92,6 +92,7 @@ export default function Account({
   onToggleSave,
   onOpenChatByThread,
   onDeleteInquiry,
+  onDeleteProperty,
   onUserUpdate,
   onLogout,
   onNavigateLogin,
@@ -119,6 +120,9 @@ export default function Account({
   const [idStatus, setIdStatus] = useState('')
   const [idError, setIdError] = useState('')
   const [idPending, setIdPending] = useState(false)
+
+  const [propertyToDelete, setPropertyToDelete] = useState(null)
+  const [deletePending, setDeletePending] = useState(false)
 
   if (!session?.user) {
     return (
@@ -348,7 +352,9 @@ export default function Account({
                           )}
                           <div className="flex flex-1 flex-col justify-between p-4">
                             <div>
-                              <p className="text-base font-bold">{item.priceLabel}</p>
+                              <p className="text-base font-bold">
+                                {formatIndianPrice(item.priceValue || item.priceLabel, item.category)}
+                              </p>
                               <h3 className="mt-0.5 text-sm font-semibold">{item.title}</h3>
                               <p className="text-xs text-ink/65">
                                 {item.location} • {item.beds}
@@ -526,10 +532,12 @@ export default function Account({
 
                         <div className="flex flex-1 flex-col justify-between p-4">
                           <div>
-                            <p className="text-base font-bold text-ink">{item.priceLabel}</p>
+                            <p className="text-base font-bold text-ink">
+                              {formatIndianPrice(item.priceValue || item.priceLabel, item.category)}
+                            </p>
                             <h3 className="mt-0.5 text-sm font-semibold text-ink">{item.title}</h3>
                             <p className="mt-0.5 text-xs text-ink/65">
-                              {item.location} • {item.beds} • {item.area}
+                              {item.location} • {item.beds} • {formatAreaSqFt(item.area)}
                             </p>
                           </div>
 
@@ -546,6 +554,13 @@ export default function Account({
                               className="flex-1 cursor-pointer rounded-full border border-ink/15 bg-white px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-sky-50"
                             >
                               Inquiries ({propInquiries.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPropertyToDelete(item)}
+                              className="cursor-pointer rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                            >
+                              Remove
                             </button>
                           </div>
                         </div>
@@ -731,6 +746,53 @@ export default function Account({
           reason={phoneModalReason}
           onVerified={(updatedUser) => onUserUpdate(updatedUser)}
         />
+      )}
+
+      {propertyToDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-property-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletePending) setPropertyToDelete(null)
+          }}
+        >
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-ink shadow-2xl sm:p-7">
+            <h3 id="delete-property-title" className="text-lg font-bold text-slate-900">
+              Remove Property?
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink/70">
+              Are you sure you want to remove <strong>{propertyToDelete.title}</strong>? This listing will be permanently deleted from LandHub.
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deletePending}
+                onClick={() => setPropertyToDelete(null)}
+                className="cursor-pointer rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletePending}
+                onClick={async () => {
+                  setDeletePending(true)
+                  try {
+                    await onDeleteProperty?.(propertyToDelete)
+                    setPropertyToDelete(null)
+                  } finally {
+                    setDeletePending(false)
+                  }
+                }}
+                className="cursor-pointer rounded-full bg-rose-600 px-5 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deletePending ? 'Removing...' : 'Yes, Remove'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </main>
   )
