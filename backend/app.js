@@ -10,7 +10,7 @@ import supportRoutes from "./src/routes/support.routes.js";
 const app = express();
 app.set("trust proxy", 1);
 
-const allowedOrigins = new Set(
+export const allowedOrigins = new Set(
   [
     FRONTEND_URL,
     "https://landhub.site",

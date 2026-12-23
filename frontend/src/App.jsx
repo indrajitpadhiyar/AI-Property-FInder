@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import LocomotiveScroll from 'locomotive-scroll'
 import 'locomotive-scroll/locomotive-scroll.css'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -28,6 +28,7 @@ import {
   sendChatMessage,
   setStoredToken,
 } from './lib/auth'
+import { createChatSocket } from './lib/socket'
 
 const introKey = 'landhub.introShown'
 const savedKey = 'landhub.savedProperties'
@@ -69,6 +70,9 @@ export default function App() {
   const [savedIds, setSavedIds] = useState(() => readStoredList(savedKey))
   const [inquiries, setInquiries] = useState(() => readStoredList(inquiriesKey))
   const [propertyQuery, setPropertyQuery] = useState('')
+  const [socketConnected, setSocketConnected] = useState(false)
+  const [typingPropertyId, setTypingPropertyId] = useState('')
+  const socketRef = useRef(null)
 
   const navigate = useCallback((url) => {
     window.history.pushState(null, '', url)
@@ -143,6 +147,24 @@ export default function App() {
         navigate('/login')
         return
       }
+      const socket = socketRef.current
+      if (socket?.connected) {
+        const res = await new Promise((resolve) => {
+          socket.emit('chat:send', payload, (ack) => resolve(ack))
+        })
+        if (res?.ok && res.inquiry) {
+          setInquiries((prev) => {
+            const next = mergeInquiryThread(prev, res.inquiry)
+            writeStoredList(inquiriesKey, next)
+            return next
+          })
+          return
+        }
+        if (res && !res.ok) {
+          throw new Error(res.message || 'Could not send message.')
+        }
+      }
+
       const data = await sendChatMessage(session.token, payload)
       if (data?.inquiry) {
         setInquiries((prev) => {
@@ -267,6 +289,39 @@ export default function App() {
   }, [session, path])
 
   useEffect(() => {
+    if (!session?.token) {
+      socketRef.current?.disconnect()
+      socketRef.current = null
+      return undefined
+    }
+    const socket = createChatSocket(session.token)
+    socketRef.current = socket
+
+    socket.on('connect', () => setSocketConnected(true))
+    socket.on('disconnect', () => setSocketConnected(false))
+    socket.on('chat:inquiry_updated', (data) => {
+      if (!data?.inquiry) return
+      setInquiries((prev) => {
+        const next = mergeInquiryThread(prev, data.inquiry)
+        writeStoredList(inquiriesKey, next)
+        return next
+      })
+    })
+    socket.on('chat:broker_typing', ({ propertyId, isTyping } = {}) => {
+      setTypingPropertyId(isTyping && propertyId ? propertyId : '')
+    })
+
+    return () => {
+      setSocketConnected(false)
+      setTypingPropertyId('')
+      socket.disconnect()
+      if (socketRef.current === socket) {
+        socketRef.current = null
+      }
+    }
+  }, [session?.token])
+
+  useEffect(() => {
     if (!session?.token) return
     let cancelled = false
     fetchInquiries(session.token)
@@ -372,6 +427,8 @@ export default function App() {
         session={session}
         inquiries={inquiries}
         activeProperty={activeProperty}
+        socketConnected={socketConnected}
+        brokerTyping={Boolean(activeProperty ? typingPropertyId === activeProperty.id : typingPropertyId && inquiries[0]?.propertyId === typingPropertyId)}
         onSelectProperty={(id) => navigate(`/chat?property=${encodeURIComponent(id)}`)}
         onSendMessage={handleSendChatMessage}
         onNavigateLogin={() => navigate('/login')}
