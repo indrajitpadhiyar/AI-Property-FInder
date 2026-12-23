@@ -91,6 +91,7 @@ export default function Account({
   inquiries = [],
   onToggleSave,
   onOpenChatByThread,
+  onDeleteInquiry,
   onUserUpdate,
   onLogout,
   onNavigateLogin,
@@ -446,13 +447,22 @@ export default function Account({
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onOpenChatByThread?.(inq)}
-                          className="shrink-0 cursor-pointer rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-900"
-                        >
-                          Open Chat →
-                        </button>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onOpenChatByThread?.(inq)}
+                            className="cursor-pointer rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-900"
+                          >
+                            Open Chat →
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteInquiry?.(inq)}
+                            className="cursor-pointer rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
                     )
                   })}

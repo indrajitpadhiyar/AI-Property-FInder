@@ -22,6 +22,7 @@ import { apiUrl } from './lib/auth'
 import {
   clearStoredToken,
   createOrOpenInquiry,
+  deleteInquiry,
   exchangeGoogleCode,
   fetchCurrentUser,
   fetchInquiries,
@@ -202,6 +203,29 @@ export default function App() {
     [navigate, session]
   )
 
+  const handleDeleteInquiry = useCallback(
+    async (thread) => {
+      if (!thread) return
+      setInquiries((prev) => {
+        const next = prev.filter((item) =>
+          thread.id && item.id ? item.id !== thread.id : item.propertyId !== thread.propertyId
+        )
+        writeStoredList(inquiriesKey, next)
+        return next
+      })
+      if (chatNotification?.inquiryId && thread.id && chatNotification.inquiryId === thread.id) {
+        setChatNotification(null)
+      }
+      if (thread.id && session?.user) {
+        deleteInquiry(session.token, thread.id).catch(() => {})
+      }
+      if (window.location.pathname.replace(/\/$/, '') === '/chat') {
+        navigate('/chat')
+      }
+    },
+    [chatNotification, navigate, session]
+  )
+
   const handleAuthSuccess = useCallback((result) => {
     if (result?.token) setStoredToken(result.token)
     setSession(result)
@@ -338,6 +362,41 @@ export default function App() {
         .catch(() => {})
     })
     socket.on('disconnect', () => setSocketConnected(false))
+    socket.on('chat:instant_message', (payload) => {
+      if (!payload?.inquiryId || !payload?.message) return
+      setInquiries((prev) => {
+        const idx = prev.findIndex((item) => item.id === payload.inquiryId)
+        if (idx === -1) {
+          fetchInquiries(session.token)
+            .then((data) => {
+              if (Array.isArray(data?.inquiries)) {
+                setInquiries(data.inquiries)
+                writeStoredList(inquiriesKey, data.inquiries)
+              }
+            })
+            .catch(() => {})
+          return prev
+        }
+        const target = prev[idx]
+        const updated = {
+          ...target,
+          lastMessage: payload.message.text,
+          unreadCount: (target.unreadCount || 0) + 1,
+          messages: [...(target.messages || []), payload.message],
+        }
+        const next = [updated, ...prev.filter((_, i) => i !== idx)]
+        writeStoredList(inquiriesKey, next)
+        return next
+      })
+    })
+    socket.on('chat:inquiry_deleted', ({ id } = {}) => {
+      if (!id) return
+      setInquiries((prev) => {
+        const next = prev.filter((item) => item.id !== id)
+        writeStoredList(inquiriesKey, next)
+        return next
+      })
+    })
     socket.on('chat:inquiry_updated', (data) => {
       if (!data?.inquiry) return
       setInquiries((prev) => {
@@ -513,6 +572,7 @@ export default function App() {
           if (inquiryId) socketRef.current?.emit('chat:mark_read', { inquiryId })
         }}
         onSendMessage={handleSendChatMessage}
+        onDeleteThread={handleDeleteInquiry}
         onNavigateLogin={() => navigate('/login')}
         onNavigateInquiries={() => navigate('/account?tab=inquiries')}
         onNavigateProperties={() => navigate('/properties')}
@@ -558,6 +618,7 @@ export default function App() {
               : `/chat?property=${encodeURIComponent(inq.propertyId)}`
           )
         }
+        onDeleteInquiry={handleDeleteInquiry}
         onUserUpdate={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
         onLogout={handleLogout}
         onNavigateLogin={() => navigate('/login')}

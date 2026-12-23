@@ -45,6 +45,7 @@ export default function ChatPage({
   onSelectThread,
   onMarkRead,
   onSendMessage,
+  onDeleteThread,
   onNavigateLogin,
   onNavigateInquiries,
   onNavigateProperties,
@@ -262,6 +263,14 @@ export default function ChatPage({
                     className="cursor-pointer rounded-full bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-900"
                   >
                     My Inquiries
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteThread?.(activeThread)}
+                    title="Delete this chat"
+                    className="cursor-pointer rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    Delete Chat
                   </button>
                 </div>
               </header>

@@ -22,7 +22,7 @@ export const BACKEND_URL = (
 export const GOOGLE_CALLBACK_URL =
   process.env.GOOGLE_CALLBACK_URL || `${BACKEND_URL}/api/auth/google/callback`;
 
-export const REDIS_URL = process.env.REDIS_URL || "";
+export const REDIS_URL = process.env.REDIS_URL || process.env.REDIS_DB_URI || "";
 export const OTP_HMAC_SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET || "";
 
 export const SMS_PROVIDER = (process.env.SMS_PROVIDER || "textbee").toLowerCase();

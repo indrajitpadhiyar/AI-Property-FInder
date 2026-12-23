@@ -4,7 +4,7 @@ import { requireAuth } from "../middleware/auth.middleware.js";
 import Inquiry from "../model/inquiry.model.js";
 import Property from "../model/property.model.js";
 import { uploadPropertyImage } from "../services/cloudinary.service.js";
-import { emitInquiryUpdate } from "../socket/chat.socket.js";
+import { cacheInquiryMeta, emitInquiryUpdate, invalidateInquiryMeta } from "../socket/chat.socket.js";
 
 const router = Router();
 
@@ -268,7 +268,38 @@ router.get("/inquiries", requireAuth, async (req, res, next) => {
       );
     }
 
+    await Promise.all(items.map((doc) => cacheInquiryMeta(doc)));
     return res.json({ inquiries: items.map((doc) => serializeInquiry(doc, req.userId)) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.delete("/inquiries/:id", requireAuth, async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid inquiry ID." });
+    }
+    const deleted = await Inquiry.findOneAndDelete({
+      _id: req.params.id,
+      $or: [{ user: req.userId }, { owner: req.userId }],
+    });
+    if (!deleted) {
+      return res.status(404).json({ message: "Inquiry not found." });
+    }
+    await invalidateInquiryMeta(req.params.id);
+
+    const io = req.app.get("io");
+    if (io) {
+      const buyerId = refId(deleted.user);
+      const ownerId = refId(deleted.owner);
+      if (buyerId) io.to(`user:${buyerId}`).emit("chat:inquiry_deleted", { id: req.params.id });
+      if (ownerId && ownerId !== buyerId) {
+        io.to(`user:${ownerId}`).emit("chat:inquiry_deleted", { id: req.params.id });
+      }
+    }
+
+    return res.json({ ok: true, id: req.params.id });
   } catch (error) {
     return next(error);
   }
@@ -296,6 +327,7 @@ router.post("/inquiries/:id/read", requireAuth, async (req, res, next) => {
       { path: "user", select: "username avatar" },
       { path: "owner", select: "username avatar" },
     ]);
+    await cacheInquiryMeta(inquiry);
     return res.json({ inquiry: serializeInquiry(inquiry, req.userId) });
   } catch (error) {
     return next(error);
@@ -380,6 +412,7 @@ router.post("/inquiries", requireAuth, async (req, res, next) => {
         { path: "user", select: "username avatar" },
         { path: "owner", select: "username avatar" },
       ]);
+      await cacheInquiryMeta(inquiry);
       emitInquiryUpdate(req.app.get("io"), inquiry, req.user, {
         notify: Boolean(cleanMessage),
         text: cleanMessage || inquiry.lastMessage,
@@ -390,6 +423,7 @@ router.post("/inquiries", requireAuth, async (req, res, next) => {
         { path: "user", select: "username avatar" },
         { path: "owner", select: "username avatar" },
       ]);
+      await cacheInquiryMeta(inquiry);
     }
 
     return res.status(201).json({
@@ -474,6 +508,7 @@ router.post("/chat/messages", requireAuth, async (req, res, next) => {
       { path: "user", select: "username avatar" },
       { path: "owner", select: "username avatar" },
     ]);
+    await cacheInquiryMeta(inquiry);
 
     emitInquiryUpdate(req.app.get("io"), inquiry, req.user, {
       notify: true,

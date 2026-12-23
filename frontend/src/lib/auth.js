@@ -163,3 +163,10 @@ export function sendChatMessage(token, payload) {
     body: payload,
   })
 }
+
+export function deleteInquiry(token, id) {
+  return apiRequest(`/api/inquiries/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    token,
+  })
+}

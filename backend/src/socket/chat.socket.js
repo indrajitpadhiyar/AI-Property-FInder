@@ -6,8 +6,55 @@ import { JWT_SECRET } from "../env/env.js";
 import Inquiry from "../model/inquiry.model.js";
 import Property from "../model/property.model.js";
 import User from "../model/user.model.js";
+import { getRedisClient } from "../config/redis.js";
 import { refId, serializeInquiry } from "../routes/property.routes.js";
 import { AUTH_COOKIE_NAME, getCookieValue } from "../utils/cookies.js";
+
+const INQUIRY_META_TTL_SEC = 3600;
+
+export async function cacheInquiryMeta(inquiry) {
+  try {
+    if (!inquiry?.id) return;
+    const userDoc = inquiry.user && typeof inquiry.user === "object" && inquiry.user.username ? inquiry.user : null;
+    const ownerDoc = inquiry.owner && typeof inquiry.owner === "object" && inquiry.owner.username ? inquiry.owner : null;
+    const meta = {
+      id: inquiry.id,
+      userId: refId(inquiry.user),
+      ownerId: refId(inquiry.owner),
+      propertyId: inquiry.propertyId,
+      propertyTitle: inquiry.propertyTitle,
+      buyerName: userDoc?.username || inquiry.buyerName || "Property Seeker",
+      buyerPhoto: userDoc?.avatar || inquiry.buyerPhoto || "",
+      brokerName: ownerDoc?.username || inquiry.brokerName || "Property Owner",
+      brokerPhoto: ownerDoc?.avatar || inquiry.brokerPhoto || "",
+    };
+    const redis = getRedisClient();
+    await redis.set(`inquiry:meta:${inquiry.id}`, JSON.stringify(meta), "EX", INQUIRY_META_TTL_SEC);
+  } catch {
+    // Non-fatal cache miss
+  }
+}
+
+export async function invalidateInquiryMeta(inquiryId) {
+  try {
+    if (!inquiryId) return;
+    const redis = getRedisClient();
+    await redis.del(`inquiry:meta:${inquiryId}`);
+  } catch {
+    // Ignore cache errors
+  }
+}
+
+async function getCachedInquiryMeta(inquiryId) {
+  try {
+    if (!inquiryId) return null;
+    const redis = getRedisClient();
+    const raw = await redis.get(`inquiry:meta:${inquiryId}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function emitInquiryUpdate(io, inquiry, senderUser, { notify = false, text = "", senderId = "" } = {}) {
   if (!io || !inquiry) return;
@@ -142,6 +189,70 @@ export function attachChatSocket(httpServer) {
         const cleanPropertyId = propertyId.trim();
         const cleanText = text.trim().slice(0, 2000);
         const cleanTitle = String(propertyTitle).trim() || "Property Inquiry";
+        const now = new Date();
+        const messageObj = { sender: "user", text: cleanText, createdAt: now };
+
+        // Fast path: if inquiryId is cached in Redis, emit to recipient immediately before MongoDB write
+        const cachedMeta =
+          inquiryId && mongoose.Types.ObjectId.isValid(inquiryId)
+            ? await getCachedInquiryMeta(inquiryId)
+            : null;
+
+        if (
+          cachedMeta &&
+          (cachedMeta.userId === String(socket.userId) || cachedMeta.ownerId === String(socket.userId))
+        ) {
+          const isOwnerSender = Boolean(cachedMeta.ownerId && cachedMeta.ownerId === String(socket.userId));
+          const senderRole = isOwnerSender ? "broker" : "user";
+          messageObj.sender = senderRole;
+          const hasRealOwner = Boolean(cachedMeta.ownerId && cachedMeta.ownerId !== cachedMeta.userId);
+          const recipientId = isOwnerSender ? cachedMeta.userId : cachedMeta.ownerId;
+
+          const instantPayload = {
+            inquiryId: cachedMeta.id,
+            propertyId: cachedMeta.propertyId,
+            propertyTitle: cachedMeta.propertyTitle,
+            message: { sender: senderRole, text: cleanText, createdAt: now.toISOString() },
+          };
+
+          if (hasRealOwner && recipientId) {
+            io.to(`user:${recipientId}`).emit("chat:instant_message", instantPayload);
+            io.to(`user:${recipientId}`).emit("chat:notification", {
+              inquiryId: cachedMeta.id,
+              propertyId: cachedMeta.propertyId,
+              propertyTitle: cachedMeta.propertyTitle,
+              senderName:
+                socket.user?.username ||
+                (isOwnerSender ? cachedMeta.brokerName : cachedMeta.buyerName),
+              senderPhoto:
+                socket.user?.avatar ||
+                (isOwnerSender ? cachedMeta.brokerPhoto : cachedMeta.buyerPhoto),
+              text: cleanText,
+            });
+          }
+
+          reply({ ok: true, instant: true, message: instantPayload.message });
+
+          // Persist atomically in MongoDB in the background without blocking instant delivery
+          const incUpdate = isOwnerSender
+            ? { unreadByUser: 1 }
+            : hasRealOwner
+              ? { unreadByOwner: 1 }
+              : {};
+          const setUpdate = isOwnerSender
+            ? { lastMessage: cleanText, unreadByOwner: 0 }
+            : { lastMessage: cleanText, unreadByUser: 0 };
+
+          await Inquiry.updateOne(
+            { _id: cachedMeta.id },
+            {
+              $push: { messages: messageObj },
+              $set: setUpdate,
+              ...(Object.keys(incUpdate).length > 0 ? { $inc: incUpdate } : {}),
+            }
+          );
+          return;
+        }
 
         let inquiry =
           inquiryId && mongoose.Types.ObjectId.isValid(inquiryId)
@@ -154,8 +265,8 @@ export function attachChatSocket(httpServer) {
             propertyDoc = await Property.findById(cleanPropertyId).populate("owner", "username avatar");
           }
           const ownerId = propertyDoc?.owner?.id || (propertyDoc?.owner ? String(propertyDoc.owner) : null);
-          const resolvedBrokerName = propertyDoc?.owner?.username || String(brokerName).trim() || "LandHub Advisor";
-          const resolvedBrokerRole = propertyDoc?.owner ? "Property Owner" : String(brokerRole).trim() || "Verified Property Advisor";
+          const resolvedBrokerName = propertyDoc?.owner?.username || String(brokerName).trim() || "Property Owner";
+          const resolvedBrokerRole = propertyDoc?.owner ? "Property Owner" : String(brokerRole).trim() || "Property Owner";
           const resolvedBrokerPhoto = propertyDoc?.owner?.avatar || String(brokerPhoto).trim();
 
           inquiry = await Inquiry.create({
@@ -172,7 +283,7 @@ export function attachChatSocket(httpServer) {
             brokerPhoto: resolvedBrokerPhoto,
             lastMessage: cleanText,
             unreadByOwner: ownerId && String(ownerId) !== String(socket.userId) ? 1 : 0,
-            messages: [{ sender: "user", text: cleanText, createdAt: new Date() }],
+            messages: [{ sender: "user", text: cleanText, createdAt: now }],
           });
         } else {
           if (!inquiry.owner && mongoose.Types.ObjectId.isValid(cleanPropertyId)) {
@@ -184,8 +295,8 @@ export function attachChatSocket(httpServer) {
               inquiry.brokerPhoto = propertyDoc.owner.avatar || inquiry.brokerPhoto;
             }
           }
-          const isOwnerSender = Boolean(inquiry.owner && String(inquiry.owner) === String(socket.userId));
-          inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: cleanText, createdAt: new Date() });
+          const isOwnerSender = Boolean(inquiry.owner && refId(inquiry.owner) === String(socket.userId));
+          inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: cleanText, createdAt: now });
           inquiry.lastMessage = cleanText;
           if (isOwnerSender) {
             inquiry.unreadByUser = (inquiry.unreadByUser || 0) + 1;
@@ -201,6 +312,7 @@ export function attachChatSocket(httpServer) {
           { path: "user", select: "username avatar" },
           { path: "owner", select: "username avatar" },
         ]);
+        await cacheInquiryMeta(inquiry);
 
         const senderSerialized = serializeInquiry(inquiry, socket.userId);
         reply({ ok: true, inquiry: senderSerialized });
