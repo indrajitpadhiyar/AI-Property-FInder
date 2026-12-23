@@ -9,6 +9,7 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import PostProperty from './pages/PostProperty'
 import Properties from './pages/Properties'
+import PropertyDetail from './pages/PropertyDetail'
 import SupportPage from './pages/SupportPage'
 import SupportGuide from './pages/SupportGuide'
 
@@ -16,7 +17,8 @@ import Navbar from './layouts/Navbar'
 import Footer from './layouts/Footer'
 import LegalNotice from './pages/LegalNotice'
 import Terms from './pages/Terms'
-import { defaultBroker, featuredDetailProperties, propertyCatalog } from './data/properties'
+import { defaultBroker } from './data/properties'
+import { apiUrl } from './lib/auth'
 import {
   clearStoredToken,
   createOrOpenInquiry,
@@ -73,6 +75,8 @@ export default function App() {
   const [oauthCode] = useState(() => new URLSearchParams(window.location.search).get('code') || '')
   const [oauthError, setOauthError] = useState(() => new URLSearchParams(window.location.search).get('error') || '')
   const [savedIds, setSavedIds] = useState(() => readStoredList(savedKey))
+  const [properties, setProperties] = useState([])
+  const [loadingProperties, setLoadingProperties] = useState(true)
   const [inquiries, setInquiries] = useState(() => readStoredList(inquiriesKey))
   const [propertyQuery, setPropertyQuery] = useState('')
   const [socketConnected, setSocketConnected] = useState(false)
@@ -335,6 +339,29 @@ export default function App() {
   }, [session?.token])
 
   useEffect(() => {
+    let cancelled = false
+    fetch(apiUrl('/api/properties'))
+      .then((res) => (res.ok ? res.json() : { properties: [] }))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.properties)) {
+          setProperties(
+            data.properties.map((item) => ({
+              ...item,
+              image: item.model3d?.previewPhotos?.[0] || item.image || '',
+            }))
+          )
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingProperties(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
     if (!session?.token) return
     let cancelled = false
     fetchInquiries(session.token)
@@ -375,9 +402,7 @@ export default function App() {
     if (effectivePath !== '/chat' || !session?.token) return
     const requestedPropertyId = new URLSearchParams(search).get('property') || ''
     if (!requestedPropertyId) return
-    const targetProperty =
-      propertyCatalog.find((p) => p.id === requestedPropertyId) ||
-      featuredDetailProperties.find((p) => p.id === requestedPropertyId)
+    const targetProperty = properties.find((p) => p.id === requestedPropertyId)
     if (!targetProperty) return
     if (inquiries.some((item) => item.propertyId === targetProperty.id)) return
 
@@ -400,7 +425,7 @@ export default function App() {
         })
       })
       .catch(() => {})
-  }, [effectivePath, search, session, inquiries])
+  }, [effectivePath, search, session, inquiries, properties])
 
   if (showIntro) {
     return <Intro onComplete={() => setShowIntro(false)} />
@@ -410,6 +435,8 @@ export default function App() {
   if (effectivePath === '/properties') {
     content = (
       <Properties
+        properties={properties}
+        loading={loadingProperties}
         session={session}
         savedIds={savedIds}
         onToggleSave={toggleSave}
@@ -420,14 +447,26 @@ export default function App() {
       />
     )
   }
+  if (effectivePath === '/property-detail') {
+    const requestedPropertyId = new URLSearchParams(search).get('id') || ''
+    content = (
+      <PropertyDetail
+        key={requestedPropertyId}
+        propertyId={requestedPropertyId}
+        properties={properties}
+        session={session}
+        savedIds={savedIds}
+        onToggleSave={toggleSave}
+        onOpenChat={openPropertyChat}
+        onNavigateLogin={() => navigate('/login')}
+      />
+    )
+  }
   if (effectivePath === '/chat') {
     const params = new URLSearchParams(search)
     const requestedInquiryId = params.get('inquiry') || ''
     const requestedPropertyId = params.get('property') || ''
-    const activeProperty =
-      propertyCatalog.find((p) => p.id === requestedPropertyId) ||
-      featuredDetailProperties.find((p) => p.id === requestedPropertyId) ||
-      null
+    const activeProperty = properties.find((p) => p.id === requestedPropertyId) || null
     content = (
       <ChatPage
         session={session}
@@ -457,6 +496,14 @@ export default function App() {
     content = (
       <PostProperty
         session={session}
+        onPropertyCreated={(created) => {
+          if (!created?.id) return
+          const normalized = {
+            ...created,
+            image: created.model3d?.previewPhotos?.[0] || created.image || '',
+          }
+          setProperties((prev) => [normalized, ...prev.filter((p) => p.id !== normalized.id)])
+        }}
         onNavigateLogin={() => navigate('/login')}
         onNavigateProperties={() => navigate('/properties')}
       />
@@ -473,6 +520,7 @@ export default function App() {
         key={requestedTab || 'default'}
         initialTab={requestedTab}
         session={session}
+        properties={properties}
         savedIds={savedIds}
         inquiries={inquiries}
         onToggleSave={toggleSave}

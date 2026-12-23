@@ -2,7 +2,7 @@ import Dashboard from './Dashboard'
 import { useState } from 'react'
 import MobileVerificationModal from '../components/MobileVerificationModal'
 import ModernSelect from '../components/ModernSelect'
-import { defaultBroker, propertyCatalog } from '../data/properties'
+import { defaultBroker } from '../data/properties'
 import {
   changePassword,
   submitIdVerification,
@@ -86,6 +86,7 @@ function SidebarIcon({ id }) {
 export default function Account({
   initialTab = '',
   session,
+  properties = [],
   savedIds = [],
   inquiries = [],
   onToggleSave,
@@ -325,32 +326,49 @@ export default function Account({
                   </a>
                 </div>
                 <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                  {propertyCatalog
+                  {properties
                     .filter((item) => savedIds.includes(item.id))
-                    .map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex flex-col overflow-hidden rounded-2xl border border-ink/10 bg-sky-50/40"
-                      >
-                        <img src={item.image} alt={item.title} className="h-36 w-full object-cover" />
-                        <div className="flex flex-1 flex-col justify-between p-4">
-                          <div>
-                            <p className="text-base font-bold">{item.priceLabel}</p>
-                            <h3 className="mt-0.5 text-sm font-semibold">{item.title}</h3>
-                            <p className="text-xs text-ink/65">
-                              {item.location} • {item.beds}
-                            </p>
+                    .map((item) => {
+                      const previewImg = item.model3d?.previewPhotos?.[0] || item.image || ''
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex flex-col overflow-hidden rounded-2xl border border-ink/10 bg-sky-50/40"
+                        >
+                          {previewImg ? (
+                            <img src={previewImg} alt={item.title} className="h-36 w-full object-cover" />
+                          ) : (
+                            <div className="flex h-36 w-full items-center justify-center bg-sky-100 text-xs font-semibold text-sky-900/60">
+                              No photo uploaded
+                            </div>
+                          )}
+                          <div className="flex flex-1 flex-col justify-between p-4">
+                            <div>
+                              <p className="text-base font-bold">{item.priceLabel}</p>
+                              <h3 className="mt-0.5 text-sm font-semibold">{item.title}</h3>
+                              <p className="text-xs text-ink/65">
+                                {item.location} • {item.beds}
+                              </p>
+                            </div>
+                            <div className="mt-3 flex gap-2">
+                              <a
+                                href={`/property-detail?id=${encodeURIComponent(item.id)}`}
+                                className="flex-1 rounded-full bg-ink px-3 py-1.5 text-center text-xs font-semibold text-white transition hover:bg-sky-900"
+                              >
+                                View
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => onToggleSave?.(item.id)}
+                                className="flex-1 cursor-pointer rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+                              >
+                                Remove
+                              </button>
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => onToggleSave?.(item.id)}
-                            className="mt-3 w-full cursor-pointer rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
-                          >
-                            Remove from saved
-                          </button>
                         </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                 </div>
               </div>
             ))}

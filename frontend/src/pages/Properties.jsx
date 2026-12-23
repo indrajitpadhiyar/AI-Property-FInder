@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import defaultPropertyImage from '../assets/323780.jpg'
 import ModernSelect from '../components/ModernSelect'
-import { defaultBroker, propertyCatalog } from '../data/properties'
-import { apiUrl } from '../lib/auth'
+import { defaultBroker } from '../data/properties'
 
 const categories = ['All', 'Buy', 'Rent', 'Sell', 'Villa', 'Commercial']
 
@@ -18,6 +16,8 @@ function readCategoryFromUrl() {
 }
 
 export default function Properties({
+  properties = [],
+  loading = false,
   session,
   savedIds = [],
   onToggleSave,
@@ -29,7 +29,6 @@ export default function Properties({
   const [category, setCategory] = useState(readCategoryFromUrl)
   const [sortBy, setSortBy] = useState('featured')
   const [selected, setSelected] = useState(null)
-  const [remoteProperties, setRemoteProperties] = useState([])
 
   useEffect(() => {
     function syncCategory() {
@@ -41,29 +40,13 @@ export default function Properties({
 
   const isLoggedIn = Boolean(session?.user)
 
-  useEffect(() => {
-    let cancelled = false
-    fetch(apiUrl('/api/properties'))
-      .then((res) => (res.ok ? res.json() : { properties: [] }))
-      .then((data) => {
-        if (!cancelled && Array.isArray(data?.properties)) {
-          setRemoteProperties(
-            data.properties.map((item) => ({
-              ...item,
-              image: item.model3d?.previewPhotos?.[0] || item.image || defaultPropertyImage,
-            }))
-          )
-        }
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
   const allProperties = useMemo(
-    () => [...remoteProperties, ...propertyCatalog],
-    [remoteProperties]
+    () =>
+      properties.map((item) => ({
+        ...item,
+        image: item.model3d?.previewPhotos?.[0] || item.image || '',
+      })),
+    [properties]
   )
 
   const filtered = useMemo(() => {
@@ -182,20 +165,41 @@ export default function Properties({
 
           {/* Property Cards Grid */}
           <div className="min-w-0 flex-1">
-            {filtered.length === 0 ? (
+            {loading ? (
+              <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                {[1, 2, 3].map((idx) => (
+                  <div key={idx} className="h-96 animate-pulse rounded-3xl bg-white/80" />
+                ))}
+              </div>
+            ) : filtered.length === 0 ? (
               <div className="rounded-3xl bg-white p-12 text-center shadow-sm">
-                <h2 className="text-xl font-bold">No matching properties</h2>
-                <p className="mt-2 text-sm text-ink/65">Try clearing your search or choosing another category.</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onQueryChange?.('')
-                    setCategory('All')
-                  }}
-                  className="mt-5 cursor-pointer rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-900"
-                >
-                  Reset filters
-                </button>
+                <h2 className="text-xl font-bold">
+                  {allProperties.length === 0 ? 'No properties listed yet' : 'No matching properties'}
+                </h2>
+                <p className="mt-2 text-sm text-ink/65">
+                  {allProperties.length === 0
+                    ? 'Be the first to publish a property to the LandHub database.'
+                    : 'Try clearing your search or choosing another category.'}
+                </p>
+                {allProperties.length === 0 ? (
+                  <a
+                    href="/post-property"
+                    className="mt-5 inline-block cursor-pointer rounded-full bg-[#1d6ef5] px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+                  >
+                    + Post Property FREE
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onQueryChange?.('')
+                      setCategory('All')
+                    }}
+                    className="mt-5 cursor-pointer rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-900"
+                  >
+                    Reset filters
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
@@ -207,12 +211,18 @@ export default function Properties({
                   className="group flex flex-col overflow-hidden rounded-3xl border border-white bg-white shadow-lg shadow-sky-950/5 transition hover:-translate-y-1 hover:shadow-xl"
                 >
                   <div className="relative h-56 overflow-hidden bg-slate-200">
-                    <img
-                      src={item.image}
-                      alt={item.title}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                    />
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-sky-100 text-xs font-semibold text-sky-900/60">
+                        No photo uploaded
+                      </div>
+                    )}
                     <div className="absolute top-3.5 left-3.5 flex flex-wrap gap-1.5">
                       <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-ink backdrop-blur-xs">
                         {item.category}
@@ -259,7 +269,7 @@ export default function Properties({
 
                     <div className="mt-5 flex items-center gap-2 border-t border-ink/10 pt-4">
                       <a
-                        href={`/property-detail.html?id=${encodeURIComponent(item.id || 'aurora-villa')}`}
+                        href={`/property-detail?id=${encodeURIComponent(item.id)}`}
                         className="flex-1 cursor-pointer rounded-full border border-ink/20 px-4 py-2 text-center text-xs font-semibold text-ink transition hover:bg-ink hover:text-white"
                       >
                         View Details

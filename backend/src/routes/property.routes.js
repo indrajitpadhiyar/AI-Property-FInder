@@ -27,6 +27,7 @@ function serializeProperty(doc) {
     furnishing: doc.furnishing,
     highlights: doc.highlights,
     description: doc.description,
+    image: doc.model3d?.previewPhotos?.[0] || "",
     broker: ownerDoc
       ? {
           name: ownerDoc.username,
@@ -55,6 +56,21 @@ router.get("/properties", async (req, res, next) => {
     return res.json({
       properties: items.map(serializeProperty),
     });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get("/properties/:id", async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid property ID." });
+    }
+    const item = await Property.findById(req.params.id).populate("owner", "username avatar");
+    if (!item) {
+      return res.status(404).json({ message: "Property not found." });
+    }
+    return res.json({ property: serializeProperty(item) });
   } catch (error) {
     return next(error);
   }

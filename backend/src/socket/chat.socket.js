@@ -9,20 +9,6 @@ import User from "../model/user.model.js";
 import { serializeInquiry } from "../routes/property.routes.js";
 import { AUTH_COOKIE_NAME, getCookieValue } from "../utils/cookies.js";
 
-function buildBrokerReply({ brokerName, propertyTitle, userText }) {
-  const lower = userText.toLowerCase();
-  if (lower.includes("visit") || lower.includes("tour")) {
-    return `Sure! I can arrange a tour of ${propertyTitle}. What day and time works best for you?`;
-  }
-  if (lower.includes("3d") || lower.includes("floor")) {
-    return `I've noted your request for ${propertyTitle}'s floor plan and 3D tour details—sharing them shortly.`;
-  }
-  if (lower.includes("available") || lower.includes("price")) {
-    return `Yes, ${propertyTitle} is currently available. Feel free to share your preferred budget or timeline!`;
-  }
-  return `Thanks for reaching out about ${propertyTitle}! I'm ${brokerName} and I'll get back to you right away.`;
-}
-
 export function attachChatSocket(httpServer) {
   const io = new Server(httpServer, {
     cors: {
@@ -184,27 +170,6 @@ export function attachChatSocket(httpServer) {
             senderPhoto: socket.user?.avatar || (isOwnerSender ? inquiry.brokerPhoto : inquiry.buyerPhoto),
             text: cleanText,
           });
-        } else {
-          // Demo catalog property without a separate real owner: simulate broker reply
-          io.to(userRoom).emit("chat:broker_typing", { propertyId: cleanPropertyId, isTyping: true });
-          setTimeout(async () => {
-            try {
-              const latest = await Inquiry.findById(inquiry.id);
-              if (!latest) return;
-              const brokerReply = buildBrokerReply({
-                brokerName: latest.brokerName,
-                propertyTitle: latest.propertyTitle,
-                userText: cleanText,
-              });
-              latest.messages.push({ sender: "broker", text: brokerReply, createdAt: new Date() });
-              latest.lastMessage = brokerReply;
-              await latest.save();
-              io.to(userRoom).emit("chat:broker_typing", { propertyId: cleanPropertyId, isTyping: false });
-              io.to(userRoom).emit("chat:inquiry_updated", { inquiry: serializeInquiry(latest, socket.userId) });
-            } catch {
-              io.to(userRoom).emit("chat:broker_typing", { propertyId: cleanPropertyId, isTyping: false });
-            }
-          }, 700);
         }
       } catch {
         return reply({ ok: false, message: "Could not send message." });
