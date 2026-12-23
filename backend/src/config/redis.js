@@ -72,7 +72,9 @@ export function getRedisClient() {
   }
 
   client = new Redis(REDIS_URL, {
-    maxRetriesPerRequest: 2,
+    maxRetriesPerRequest: 1,
+    connectTimeout: 2500,
+    commandTimeout: 1500,
     enableReadyCheck: true,
     lazyConnect: true,
   });

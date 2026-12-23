@@ -268,7 +268,9 @@ router.get("/inquiries", requireAuth, async (req, res, next) => {
       );
     }
 
-    await Promise.all(items.map((doc) => cacheInquiryMeta(doc)));
+    items.forEach((doc) => {
+      cacheInquiryMeta(doc);
+    });
     return res.json({ inquiries: items.map((doc) => serializeInquiry(doc, req.userId)) });
   } catch (error) {
     return next(error);
@@ -327,7 +329,7 @@ router.post("/inquiries/:id/read", requireAuth, async (req, res, next) => {
       { path: "user", select: "username avatar" },
       { path: "owner", select: "username avatar" },
     ]);
-    await cacheInquiryMeta(inquiry);
+    cacheInquiryMeta(inquiry);
     return res.json({ inquiry: serializeInquiry(inquiry, req.userId) });
   } catch (error) {
     return next(error);
@@ -412,7 +414,7 @@ router.post("/inquiries", requireAuth, async (req, res, next) => {
         { path: "user", select: "username avatar" },
         { path: "owner", select: "username avatar" },
       ]);
-      await cacheInquiryMeta(inquiry);
+      cacheInquiryMeta(inquiry);
       emitInquiryUpdate(req.app.get("io"), inquiry, req.user, {
         notify: Boolean(cleanMessage),
         text: cleanMessage || inquiry.lastMessage,
@@ -423,7 +425,7 @@ router.post("/inquiries", requireAuth, async (req, res, next) => {
         { path: "user", select: "username avatar" },
         { path: "owner", select: "username avatar" },
       ]);
-      await cacheInquiryMeta(inquiry);
+      cacheInquiryMeta(inquiry);
     }
 
     return res.status(201).json({
@@ -508,7 +510,7 @@ router.post("/chat/messages", requireAuth, async (req, res, next) => {
       { path: "user", select: "username avatar" },
       { path: "owner", select: "username avatar" },
     ]);
-    await cacheInquiryMeta(inquiry);
+    cacheInquiryMeta(inquiry);
 
     emitInquiryUpdate(req.app.get("io"), inquiry, req.user, {
       notify: true,

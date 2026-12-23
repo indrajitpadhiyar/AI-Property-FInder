@@ -32,13 +32,13 @@ export function clearStoredToken() {
   setStoredToken('')
 }
 
-export async function apiRequest(path, { method = 'GET', token, body } = {}) {
+export async function apiRequest(path, { method = 'GET', token, body, timeoutMs = 12000 } = {}) {
   const headers = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
 
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 12000)
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(apiUrl(path), {
       method,
@@ -161,6 +161,7 @@ export function sendChatMessage(token, payload) {
     method: 'POST',
     token,
     body: payload,
+    timeoutMs: 30000,
   })
 }
 

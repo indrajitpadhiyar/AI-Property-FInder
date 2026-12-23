@@ -175,20 +175,29 @@ export default function App() {
       )
       const socket = socketRef.current
       if (socket?.connected) {
-        const res = await new Promise((resolve) => {
-          socket.emit('chat:send', payload, (ack) => resolve(ack))
+        socket.emit('chat:send', payload, (res) => {
+          if (res?.ok && res.inquiry) {
+            setInquiries((prev) => {
+              const next = mergeInquiryThread(prev, res.inquiry)
+              writeStoredList(inquiriesKey, next)
+              return next
+            })
+            return
+          }
+          if (res && !res.ok) {
+            sendChatMessage(session.token, payload)
+              .then((data) => {
+                if (!data?.inquiry) return
+                setInquiries((prev) => {
+                  const next = mergeInquiryThread(prev, data.inquiry)
+                  writeStoredList(inquiriesKey, next)
+                  return next
+                })
+              })
+              .catch(() => {})
+          }
         })
-        if (res?.ok && res.inquiry) {
-          setInquiries((prev) => {
-            const next = mergeInquiryThread(prev, res.inquiry)
-            writeStoredList(inquiriesKey, next)
-            return next
-          })
-          return
-        }
-        if (res && !res.ok) {
-          throw new Error(res.message || 'Could not send message.')
-        }
+        return
       }
 
       const data = await sendChatMessage(session.token, payload)
