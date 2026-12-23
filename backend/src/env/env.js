@@ -42,3 +42,7 @@ export const WHATSAPP_TEMPLATE_LANG = process.env.WHATSAPP_TEMPLATE_LANG || "en_
 export const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || "";
 export const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || "";
 export const TWILIO_FROM_NUMBER = process.env.TWILIO_FROM_NUMBER || "";
+
+export const CLOUDINARY_NAME = process.env.CLOUDINARY_NAME || process.env.CLOUDINARY_CLOUD_NAME || "";
+export const CLOUDINARY_API_KEY = process.env.CLOUDINARY_APIK_EY || process.env.CLOUDINARY_API_KEY || "";
+export const CLOUDINARY_API_SECRET = process.env.CLOUDINARY_API_SECRET || "";

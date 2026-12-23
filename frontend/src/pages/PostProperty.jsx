@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ModernSelect from '../components/ModernSelect'
 import { apiRequest } from '../lib/auth'
 
@@ -14,63 +14,6 @@ const furnishingOptions = [
   { value: 'Fully Furnished', label: 'Fully Furnished' },
   { value: 'Unfurnished', label: 'Unfurnished' },
   { value: 'Plug & Play', label: 'Plug & Play' },
-]
-
-const capturePresets = [
-  {
-    id: 'full_tour',
-    label: 'Full 3D Tour',
-    desc: 'Exterior facade + interior rooms for a complete walkable 3D model.',
-  },
-  {
-    id: 'exterior_orbit',
-    label: 'Exterior 360° Orbit',
-    desc: '4-corner orbit around the building, driveway, and entrance.',
-  },
-  {
-    id: 'interior_walkthrough',
-    label: 'Interior Walkthrough',
-    desc: 'Wide corner shots of living area, bedrooms, and kitchen.',
-  },
-]
-
-const captureAngles = [
-  {
-    id: 'front',
-    label: 'Front Elevation',
-    guide: 'Straight-on facade shot in even daylight. Keep full building in frame.',
-    required: true,
-  },
-  {
-    id: 'left_45',
-    label: 'Left 45° Corner',
-    guide: 'Step 45° left with ~60% overlap of the front wall for 3D depth.',
-    required: true,
-  },
-  {
-    id: 'right_45',
-    label: 'Right 45° Corner',
-    guide: 'Step 45° right with ~60% overlap of the front wall.',
-    required: true,
-  },
-  {
-    id: 'living_room',
-    label: 'Living / Main Hall',
-    guide: 'Stand in a corner at chest height to capture two walls + floor.',
-    required: true,
-  },
-  {
-    id: 'bedroom',
-    label: 'Bedroom / Suite',
-    guide: 'Wide diagonal corner view with curtains open for natural light.',
-    required: false,
-  },
-  {
-    id: 'kitchen_rear',
-    label: 'Kitchen / Rear View',
-    guide: 'Full counter or rear elevation shot to close the 3D loop.',
-    required: false,
-  },
 ]
 
 const amenityChoices = [
@@ -94,24 +37,28 @@ function parseNumericPrice(priceLabel) {
   return Math.round(num)
 }
 
-function compressImage(file, maxWidth = 480) {
+function compressDataUrl(source, maxWidth = 1200) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onerror = () => reject(new Error('Invalid image file.'))
+    img.onload = () => {
+      const scale = Math.min(1, maxWidth / img.width)
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * scale)
+      canvas.height = Math.round(img.height * scale)
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      resolve(canvas.toDataURL('image/jpeg', 0.82))
+    }
+    img.src = source
+  })
+}
+
+function fileToCompressedDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onerror = () => reject(new Error('Could not read image file.'))
-    reader.onload = () => {
-      const img = new Image()
-      img.onerror = () => reject(new Error('Invalid image file.'))
-      img.onload = () => {
-        const scale = Math.min(1, maxWidth / img.width)
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.round(img.width * scale)
-        canvas.height = Math.round(img.height * scale)
-        const ctx = canvas.getContext('2d')
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/jpeg', 0.72))
-      }
-      img.src = String(reader.result)
-    }
+    reader.onload = () => compressDataUrl(String(reader.result)).then(resolve, reject)
     reader.readAsDataURL(file)
   })
 }
@@ -128,21 +75,66 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
   const [highlights, setHighlights] = useState(['Covered Parking', '24x7 Security'])
   const [description, setDescription] = useState('')
 
-  const [capturePreset, setCapturePreset] = useState('full_tour')
-  const [photosByAngle, setPhotosByAngle] = useState({})
-  const [activePreviewIndex, setActivePreviewIndex] = useState(0)
+  // Unified gallery items: { id, url, source: 'upload' | 'scan', uploading: boolean }
+  const [photos, setPhotos] = useState([])
+  const [dragging, setDragging] = useState(false)
+
+  // Live 3D Camera Scanner state
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const [scannerError, setScannerError] = useState('')
+  const [scannerReady, setScannerReady] = useState(false)
+  const videoRef = useRef(null)
+  const streamRef = useRef(null)
 
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [createdProperty, setCreatedProperty] = useState(null)
 
-  const capturedEntries = captureAngles
-    .map((angle) => ({ ...angle, dataUrl: photosByAngle[angle.id] }))
-    .filter((item) => Boolean(item.dataUrl))
+  const uploadedUrls = photos.filter((p) => !p.uploading && p.url).map((p) => p.url)
+  const scanCount = photos.filter((p) => p.source === 'scan').length
+  const readinessPct = Math.min(100, Math.round((photos.length / 4) * 100))
+  const isUploadingAny = photos.some((p) => p.uploading)
 
-  const capturedCount = capturedEntries.length
-  const readinessPct = Math.min(100, Math.round((capturedCount / captureAngles.length) * 100))
-  const canGenerate3D = capturedCount >= 4
+  useEffect(() => {
+    if (!scannerOpen) {
+      streamRef.current?.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
+      return undefined
+    }
+
+    let cancelled = false
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return undefined
+    }
+
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      .then((stream) => {
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop())
+          return
+        }
+        streamRef.current = stream
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream
+        }
+        setScannerReady(true)
+        setScannerError('')
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setScannerReady(false)
+          setScannerError('Camera access denied or unavailable. You can still use Capture from Device below.')
+        }
+      })
+
+    return () => {
+      cancelled = true
+      streamRef.current?.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
+      setScannerReady(false)
+    }
+  }, [scannerOpen])
 
   function toggleAmenity(label) {
     setHighlights((prev) =>
@@ -150,24 +142,56 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
     )
   }
 
-  async function handleAngleUpload(angleId, file) {
-    if (!file) return
-    setError('')
+  async function addImageDataUrl(dataUrl, source = 'upload') {
+    const tempId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    setPhotos((prev) => [...prev.slice(0, 11), { id: tempId, url: dataUrl, source, uploading: Boolean(session?.token) }])
+
+    if (!session?.token) return
     try {
-      const dataUrl = await compressImage(file)
-      setPhotosByAngle((prev) => ({ ...prev, [angleId]: dataUrl }))
+      const res = await apiRequest('/api/properties/upload-image', {
+        method: 'POST',
+        token: session.token,
+        body: { image: dataUrl },
+      })
+      setPhotos((prev) =>
+        prev.map((item) =>
+          item.id === tempId ? { ...item, url: res.url || dataUrl, uploading: false } : item
+        )
+      )
     } catch (err) {
-      setError(err.message || 'Could not process selected photo.')
+      setError(err.message || 'Could not upload image to Cloudinary.')
+      setPhotos((prev) => prev.filter((item) => item.id !== tempId))
     }
   }
 
-  function removeAnglePhoto(angleId) {
-    setPhotosByAngle((prev) => {
-      const next = { ...prev }
-      delete next[angleId]
-      return next
-    })
-    setActivePreviewIndex(0)
+  async function handleFiles(fileList, source = 'upload') {
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'))
+    if (files.length === 0) return
+    setError('')
+    for (const file of files.slice(0, 12 - photos.length)) {
+      try {
+        const compressed = await fileToCompressedDataUrl(file)
+        await addImageDataUrl(compressed, source)
+      } catch (err) {
+        setError(err.message || 'Could not process image.')
+      }
+    }
+  }
+
+  async function captureScannerFrame() {
+    const video = videoRef.current
+    if (!video || !video.videoWidth) return
+    const canvas = document.createElement('canvas')
+    const scale = Math.min(1, 1200 / video.videoWidth)
+    canvas.width = Math.round(video.videoWidth * scale)
+    canvas.height = Math.round(video.videoHeight * scale)
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.82)
+    await addImageDataUrl(dataUrl, 'scan')
+  }
+
+  function removePhoto(id) {
+    setPhotos((prev) => prev.filter((item) => item.id !== id))
   }
 
   async function handleSubmit(event) {
@@ -176,8 +200,12 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
       onNavigateLogin()
       return
     }
-    if (!canGenerate3D) {
-      setError('Capture or upload at least 4 overlapping angle photos to build your 3D property model.')
+    if (isUploadingAny) {
+      setError('Please wait for photos to finish uploading.')
+      return
+    }
+    if (uploadedUrls.length === 0) {
+      setError('Please upload at least 1 property photo or scan frames with the 3D camera.')
       return
     }
     if (pending) return
@@ -207,9 +235,9 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
           description,
           model3d: {
             enabled: true,
-            capturePreset,
-            angles: capturedEntries.map((item) => item.id),
-            previewPhotos: capturedEntries.map((item) => item.dataUrl),
+            capturePreset: scanCount > 0 ? 'full_tour' : 'exterior_orbit',
+            angles: photos.map((p, i) => `${p.source}_${i + 1}`),
+            previewPhotos: uploadedUrls,
           },
         },
       })
@@ -223,7 +251,8 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
       setBeds('')
       setArea('')
       setDescription('')
-      setPhotosByAngle({})
+      setPhotos([])
+      setScannerOpen(false)
     } catch (err) {
       setError(err.message || 'Could not publish property. Please try again.')
     } finally {
@@ -231,11 +260,9 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
     }
   }
 
-  const activePreview = capturedEntries[activePreviewIndex] || capturedEntries[0] || null
-
   return (
     <main className="min-h-dvh bg-linear-to-b from-sky-100 via-sky-50 to-white px-[5%] pt-28 pb-20 text-ink sm:pt-36">
-      <title>Post Property &amp; 3D Studio | LANDHUB</title>
+      <title>Post Property &amp; 3D Scanner | LANDHUB</title>
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -243,10 +270,10 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
               AI 3D Property Studio • Free
             </span>
             <h1 className="mt-3 text-[clamp(2.2rem,5vw,4rem)] leading-none font-semibold tracking-[-.05em]">
-              Post Property with 3D Model
+              Post Your Property
             </h1>
             <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-ink/75 sm:text-base">
-              Unlike ordinary listings, LandHub turns your guided multi-angle photos into an interactive 3D property tour.
+              Upload your property photos in one place or use the live 3D camera scanner to generate a 3D model automatically.
             </p>
           </div>
           <a
@@ -259,9 +286,9 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
 
         {!session?.user ? (
           <div className="mt-8 rounded-3xl border border-white bg-white p-8 text-center shadow-xl shadow-sky-950/5">
-            <h2 className="text-xl font-bold">Sign in to post your property &amp; 3D tour</h2>
+            <h2 className="text-xl font-bold">Sign in to post your property</h2>
             <p className="mt-2 text-sm text-ink/70">
-              Log in with your email or Google account to upload 3D angle photos and publish for free.
+              Log in with your email or Google account to upload photos, scan in 3D, and publish for free.
             </p>
             <button
               type="button"
@@ -272,194 +299,209 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-8 grid items-start gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-            {/* Left: Guided 3D Photo Capture */}
-            <section className="space-y-6 rounded-3xl border border-white bg-white p-6 shadow-xl shadow-sky-950/5 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-bold tracking-tight">1. Capture Photos for 3D Model</h2>
-                  <p className="mt-1 text-xs text-ink/65">
-                    Upload at least 4 overlapping angles (60% overlap, bright light, no motion blur).
-                  </p>
-                </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    canGenerate3D ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                  }`}
-                >
-                  {capturedCount} / {captureAngles.length} Angles
-                </span>
-              </div>
-
-              {/* 3D Readiness Progress */}
-              <div className="rounded-2xl bg-sky-50/75 p-4">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span>3D Reconstruction Readiness</span>
-                  <span>{readinessPct}%</span>
-                </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-sky-200/70">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      canGenerate3D ? 'bg-emerald-600' : 'bg-[#1d6ef5]'
-                    }`}
-                    style={{ width: `${readinessPct}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-xs text-ink/65">
-                  {canGenerate3D
-                    ? 'Ready! Your photos have enough overlap to queue a 3D mesh & tour.'
-                    : `Add ${4 - capturedCount} more angle${4 - capturedCount === 1 ? '' : 's'} to unlock 3D model generation.`}
-                </p>
-              </div>
-
-              {/* 3D Capture Mode */}
-              <div>
-                <p className="text-xs font-semibold tracking-wider uppercase text-ink/60">3D Capture Mode</p>
-                <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
-                  {capturePresets.map((preset) => {
-                    const active = capturePreset === preset.id
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => setCapturePreset(preset.id)}
-                        className={`cursor-pointer rounded-2xl border p-3 text-left transition ${
-                          active
-                            ? 'border-ink bg-ink text-white shadow-sm'
-                            : 'border-ink/15 bg-white text-ink hover:border-ink/35'
-                        }`}
-                      >
-                        <p className="text-xs font-bold">{preset.label}</p>
-                        <p className={`mt-1 text-[11px] leading-snug ${active ? 'text-white/75' : 'text-ink/60'}`}>
-                          {preset.desc}
-                        </p>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Guided Angle Photo Slots */}
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                {captureAngles.map((angle, index) => {
-                  const preview = photosByAngle[angle.id]
-                  return (
-                    <div
-                      key={angle.id}
-                      className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border p-3.5 transition ${
-                        preview ? 'border-emerald-300 bg-emerald-50/30' : 'border-dashed border-ink/20 bg-slate-50/60'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-xs font-bold">
-                            0{index + 1}. {angle.label}
-                          </p>
-                          <p className="mt-1 text-[11px] leading-relaxed text-ink/65">{angle.guide}</p>
-                        </div>
-                        {angle.required && !preview && (
-                          <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-900">
-                            Required
-                          </span>
-                        )}
-                      </div>
-
-                      {preview ? (
-                        <div className="mt-3">
-                          <img
-                            src={preview}
-                            alt={angle.label}
-                            className="h-28 w-full rounded-xl object-cover"
-                          />
-                          <div className="mt-2 flex items-center justify-between gap-2">
-                            <label className="cursor-pointer text-xs font-semibold text-sky-800 hover:underline">
-                              Retake
-                              <input
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                className="sr-only"
-                                onChange={(e) => handleAngleUpload(angle.id, e.target.files?.[0])}
-                              />
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => removeAnglePhoto(angle.id)}
-                              className="cursor-pointer text-xs font-semibold text-red-700 hover:underline"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-xs font-semibold text-ink transition hover:bg-sky-50">
-                          <svg viewBox="0 0 24 24" className="size-4 fill-none stroke-current" strokeWidth="2" aria-hidden="true">
-                            <path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z" />
-                            <circle cx="12" cy="13" r="3.5" />
-                          </svg>
-                          Capture / Upload
-                          <input
-                            type="file"
-                            accept="image/*"
-                            capture="environment"
-                            className="sr-only"
-                            onChange={(e) => handleAngleUpload(angle.id, e.target.files?.[0])}
-                          />
-                        </label>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-
-              {/* 3D Orbit Preview Box */}
-              <div className="overflow-hidden rounded-2xl border border-ink/10 bg-[#0b1017] p-4 text-white">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-sky-300">3D Orbit Preview</span>
-                  <span className="text-[11px] text-white/60">
-                    {capturedCount > 0 ? `${capturedCount} angle${capturedCount === 1 ? '' : 's'} loaded` : 'Waiting for photos'}
+          <form onSubmit={handleSubmit} className="mt-8 grid items-start gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+            {/* Left Column: Unified Photo Box + 3D Camera Scanner */}
+            <section className="space-y-5">
+              {/* 1. Single Unified Image Upload Box */}
+              <div className="rounded-3xl border border-white bg-white p-6 shadow-xl shadow-sky-950/5 sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-xl font-bold tracking-tight">Property Photos</h2>
+                    <p className="mt-0.5 text-xs text-ink/65">
+                      Upload multiple photos at once — all selected images appear here.
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-900">
+                    {photos.length} / 12 Photos
                   </span>
                 </div>
-                {activePreview ? (
-                  <div className="mt-3 space-y-3">
-                    <img
-                      src={activePreview.dataUrl}
-                      alt={activePreview.label}
-                      className="h-44 w-full rounded-xl object-cover"
+
+                {/* Single Dropzone / Upload Box */}
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragging(true)
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setDragging(false)
+                    handleFiles(e.dataTransfer.files, 'upload')
+                  }}
+                  className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-8 text-center transition ${
+                    dragging
+                      ? 'border-[#1d6ef5] bg-sky-50'
+                      : 'border-ink/20 bg-slate-50/70 hover:border-sky-600/60 hover:bg-sky-50/50'
+                  }`}
+                >
+                  <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-ink shadow-xs">
+                    <svg viewBox="0 0 24 24" className="size-6 fill-none stroke-current" strokeWidth="1.8" aria-hidden="true">
+                      <path d="M12 16V4m0 0-4 4m4-4 4 4" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" strokeLinecap="round" />
+                    </svg>
+                  </span>
+                  <p className="mt-3 text-sm font-semibold text-ink">
+                    Click to upload photos or drag &amp; drop here
+                  </p>
+                  <p className="mt-1 text-xs text-ink/60">
+                    Supports JPG, PNG, WebP • Automatically saved to Cloudinary
+                  </p>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="sr-only"
+                    onChange={(e) => {
+                      handleFiles(e.target.files, 'upload')
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+
+                {/* Unified Gallery Preview Inside the Same Box */}
+                {photos.length > 0 && (
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {photos.map((photo, idx) => (
+                      <div
+                        key={photo.id}
+                        className="group relative overflow-hidden rounded-2xl border border-ink/10 bg-slate-100"
+                      >
+                        <img
+                          src={photo.url}
+                          alt={`Property view ${idx + 1}`}
+                          className={`h-28 w-full object-cover transition ${photo.uploading ? 'opacity-50' : ''}`}
+                        />
+                        {idx === 0 && (
+                          <span className="absolute top-2 left-2 rounded-full bg-ink/85 px-2 py-0.5 text-[10px] font-semibold text-white">
+                            Cover
+                          </span>
+                        )}
+                        {photo.source === 'scan' && (
+                          <span className="absolute bottom-2 left-2 rounded-full bg-[#1d6ef5]/90 px-2 py-0.5 text-[10px] font-semibold text-white">
+                            3D Scan
+                          </span>
+                        )}
+                        {photo.uploading ? (
+                          <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold text-ink">
+                            Uploading...
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => removePhoto(photo.id)}
+                            aria-label="Remove photo"
+                            className="absolute top-2 right-2 flex size-6 cursor-pointer items-center justify-center rounded-full bg-black/70 text-xs text-white opacity-90 transition hover:bg-red-600"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Dedicated 3D Camera Scanner Option */}
+              <div className="rounded-3xl border border-ink/10 bg-[#0b1017] p-6 text-white shadow-xl shadow-sky-950/15 sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="inline-block size-2 rounded-full bg-sky-400" />
+                      <h2 className="text-lg font-bold">3D Camera Scanner</h2>
+                    </div>
+                    <p className="mt-1 text-xs text-white/70">
+                      Walk around your property and capture overlapping frames to build a 3D model.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setScannerOpen((prev) => !prev)}
+                    className={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition ${
+                      scannerOpen
+                        ? 'bg-white/15 text-white hover:bg-white/25'
+                        : 'bg-[#1d6ef5] text-white hover:bg-blue-600'
+                    }`}
+                  >
+                    {scannerOpen ? 'Close Camera' : 'Open 3D Camera'}
+                  </button>
+                </div>
+
+                {/* 3D Readiness Bar */}
+                <div className="mt-4 rounded-2xl bg-white/6 p-3.5">
+                  <div className="flex items-center justify-between text-xs font-medium text-white/85">
+                    <span>3D Model Readiness (4+ photos recommended)</span>
+                    <span>{readinessPct}%</span>
+                  </div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        photos.length >= 4 ? 'bg-emerald-400' : 'bg-sky-400'
+                      }`}
+                      style={{ width: `${readinessPct}%` }}
                     />
-                    <div className="flex flex-wrap gap-1.5">
-                      {capturedEntries.map((entry, idx) => (
+                  </div>
+                </div>
+
+                {scannerOpen && (
+                  <div className="mt-4 space-y-3">
+                    {scannerReady ? (
+                      <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-black">
+                        <video
+                          ref={videoRef}
+                          autoPlay
+                          playsInline
+                          muted
+                          className="h-60 w-full object-cover"
+                        />
+                        {/* 3D Scan Target Overlay */}
+                        <div className="pointer-events-none absolute inset-4 rounded-xl border border-dashed border-sky-400/70" />
+                        <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-sky-300">
+                          3D Scan Active • {scanCount} captured
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl border border-white/15 bg-white/5 p-4 text-xs text-white/75">
+                        {scannerError || 'Initializing camera...'}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {scannerReady && (
                         <button
-                          key={entry.id}
                           type="button"
-                          onClick={() => setActivePreviewIndex(idx)}
-                          className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-medium transition ${
-                            idx === activePreviewIndex
-                              ? 'bg-white text-ink'
-                              : 'bg-white/10 text-white/80 hover:bg-white/20'
-                          }`}
+                          onClick={captureScannerFrame}
+                          className="flex-1 cursor-pointer rounded-full bg-white px-5 py-2.5 text-xs font-bold text-ink transition hover:bg-sky-100"
                         >
-                          {entry.label}
+                          Capture 3D Scan Frame
                         </button>
-                      ))}
+                      )}
+                      <label className="cursor-pointer rounded-full border border-white/25 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/10">
+                        Use Phone Camera
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          className="sr-only"
+                          onChange={(e) => {
+                            handleFiles(e.target.files, 'scan')
+                            e.target.value = ''
+                          }}
+                        />
+                      </label>
                     </div>
                   </div>
-                ) : (
-                  <p className="mt-3 text-xs text-white/60">
-                    Capture at least 4 angles above to preview your 3D orbit frames before publishing.
-                  </p>
                 )}
               </div>
             </section>
 
-            {/* Right: Property Details Form */}
+            {/* Right Column: Property Details Form */}
             <section className="space-y-5 rounded-3xl border border-white bg-white p-6 shadow-xl shadow-sky-950/5 sm:p-8">
-              <h2 className="text-xl font-bold tracking-tight">2. Property Details</h2>
+              <h2 className="text-xl font-bold tracking-tight">Property Details</h2>
 
               {createdProperty && (
                 <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
                   <p>
-                    <strong>{createdProperty.title}</strong> is published and its 3D model ({createdProperty.model3d?.photoCount} angles) is queued!
+                    <strong>{createdProperty.title}</strong> is published with {createdProperty.model3d?.photoCount} photo(s)!
                   </p>
                   <button
                     type="button"
@@ -473,7 +515,7 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block text-sm font-medium sm:col-span-2">
-                  Property Title
+                  Property Name / Title
                   <input
                     type="text"
                     value={title}
@@ -620,10 +662,14 @@ export default function PostProperty({ session, onPropertyCreated, onNavigateLog
 
               <button
                 type="submit"
-                disabled={pending}
+                disabled={pending || isUploadingAny}
                 className="w-full cursor-pointer rounded-full bg-[#1d6ef5] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60"
               >
-                {pending ? 'Publishing & Queuing 3D Model...' : 'Publish Property + Generate 3D Model'}
+                {pending
+                  ? 'Publishing Property...'
+                  : isUploadingAny
+                    ? 'Uploading Photos...'
+                    : 'Publish Property FREE'}
               </button>
             </section>
           </form>

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import Inquiry from "../model/inquiry.model.js";
 import Property from "../model/property.model.js";
+import { uploadPropertyImage } from "../services/cloudinary.service.js";
 
 const router = Router();
 
@@ -46,6 +47,20 @@ router.get("/properties", async (req, res, next) => {
   }
 });
 
+router.post("/properties/upload-image", requireAuth, async (req, res) => {
+  const image = req.body?.image;
+  if (typeof image !== "string" || (!image.startsWith("data:image/") && !image.startsWith("https://"))) {
+    return res.status(400).json({ message: "Provide a valid image file." });
+  }
+  try {
+    const url = await uploadPropertyImage(image);
+    return res.status(201).json({ url });
+  } catch (error) {
+    console.error("Cloudinary upload failed:", error?.response?.data?.error?.message || error.message);
+    return res.status(502).json({ message: "Could not upload image to Cloudinary. Please try again." });
+  }
+});
+
 // Phone verification is currently pending/optional; requireAuth still protects posting & inquiries.
 router.post("/properties", requireAuth, async (req, res, next) => {
   try {
@@ -83,17 +98,23 @@ router.post("/properties", requireAuth, async (req, res, next) => {
     const safeAngles = Array.isArray(model3d?.angles)
       ? model3d.angles.filter((a) => typeof a === "string" && a.trim()).slice(0, 12)
       : [];
-    const safePreviews = Array.isArray(model3d?.previewPhotos)
+    const rawPreviews = Array.isArray(model3d?.previewPhotos)
       ? model3d.previewPhotos
-          .filter((p) => typeof p === "string" && p.startsWith("data:image/"))
-          .slice(0, 6)
+          .filter((p) => typeof p === "string" && (p.startsWith("data:image/") || p.startsWith("https://")))
+          .slice(0, 12)
       : [];
 
-    if (safeAngles.length < 4) {
+    if (rawPreviews.length === 0 && safeAngles.length === 0) {
       return res.status(400).json({
-        message: "Upload at least 4 overlapping angle photos to generate your property's 3D model.",
+        message: "Upload at least 1 property photo or scan frames to publish.",
       });
     }
+
+    const uploadedPreviews = await Promise.all(
+      rawPreviews.map((img) => uploadPropertyImage(img))
+    );
+
+    const photoCount = uploadedPreviews.length || safeAngles.length;
 
     const created = await Property.create({
       owner: req.userId,
@@ -109,12 +130,12 @@ router.post("/properties", requireAuth, async (req, res, next) => {
       highlights: safeHighlights,
       description: description.trim(),
       model3d: {
-        enabled: true,
+        enabled: photoCount >= 1,
         capturePreset: safePreset,
-        status: "queued",
-        photoCount: safeAngles.length,
+        status: photoCount >= 4 ? "queued" : "processing",
+        photoCount,
         angles: safeAngles,
-        previewPhotos: safePreviews,
+        previewPhotos: uploadedPreviews,
       },
     });
 
