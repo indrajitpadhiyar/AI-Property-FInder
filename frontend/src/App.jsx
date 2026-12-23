@@ -519,20 +519,26 @@ export default function App() {
   useEffect(() => {
     if (showIntro || path !== '/') return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const mobileOrTouch = window.matchMedia('(pointer: coarse), (max-width: 767px)')
     let scroll
 
     function syncScroll() {
       scroll?.destroy()
-      scroll = reduced.matches ? null : new LocomotiveScroll({
-        lenisOptions: { anchors: true, lerp: 0.1 },
-        scrollCallback: () => ScrollTrigger.update(),
-      })
+      scroll =
+        reduced.matches || mobileOrTouch.matches
+          ? null
+          : new LocomotiveScroll({
+              lenisOptions: { anchors: true, lerp: 0.1 },
+              scrollCallback: () => ScrollTrigger.update(),
+            })
     }
 
     syncScroll()
     reduced.addEventListener('change', syncScroll)
+    mobileOrTouch.addEventListener('change', syncScroll)
     return () => {
       reduced.removeEventListener('change', syncScroll)
+      mobileOrTouch.removeEventListener('change', syncScroll)
       scroll?.destroy()
     }
   }, [showIntro, path])

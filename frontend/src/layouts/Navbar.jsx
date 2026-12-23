@@ -14,7 +14,6 @@ export default function Navbar({
   session,
   savedCount = 0,
   unreadCount = 0,
-  onLogout,
   propertyQuery = '',
   onPropertyQueryChange,
 }) {
@@ -23,10 +22,8 @@ export default function Navbar({
     const hash = window.location.hash.slice(1)
     return links.some(([id]) => id === hash) ? hash : 'home'
   })
-  const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [avatarFailed, setAvatarFailed] = useState(false)
-  const menuRef = useRef(null)
   const searchRef = useRef(null)
   const searchInputRef = useRef(null)
   const isProperties = path.startsWith('/properties')
@@ -77,43 +74,25 @@ export default function Navbar({
     }
   }, [activeSearchOpen])
 
-  useEffect(() => {
-    if (!menuOpen) return
-    function handleOutside(event) {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setMenuOpen(false)
-      }
-    }
-    function handleEscape(event) {
-      if (event.key === 'Escape') setMenuOpen(false)
-    }
-    document.addEventListener('mousedown', handleOutside)
-    document.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('mousedown', handleOutside)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [menuOpen])
-
   return (
-    <header ref={searchRef} className="fixed inset-x-0 top-3 z-50 mx-auto flex w-[94%] max-w-5xl items-center gap-2 text-ink sm:top-5">
+    <header ref={searchRef} className="fixed inset-x-0 top-3 z-50 mx-auto flex w-[95%] max-w-5xl items-center gap-1.5 text-ink sm:top-5 sm:gap-2">
       <LayoutGroup id="navbar-shell">
         <motion.div
           layout
           transition={morph}
           className={`relative rounded-full border ${shellClass} ${
             activeSearchOpen
-              ? 'flex h-[52px] shrink-0 items-center overflow-hidden px-5 sm:h-[58px] sm:px-6'
-              : 'min-w-0 flex-1 p-1.5 sm:p-2 sm:pl-6'
+              ? 'hidden h-[46px] shrink-0 items-center overflow-hidden px-4 sm:flex sm:h-[58px] sm:px-6'
+              : 'min-w-0 flex-1 p-1 sm:p-2 sm:pl-6'
           }`}
         >
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1">
             <motion.a
               layout="position"
               transition={morph}
               href="/#home"
               aria-label="LANDHUB home"
-              className={`shrink-0 text-2xl font-black tracking-[-0.09em] [-webkit-text-stroke:1px] ${
+              className={`shrink-0 text-xl font-black tracking-[-0.09em] [-webkit-text-stroke:1px] sm:text-2xl ${
                 activeSearchOpen ? 'block' : 'hidden pr-1 sm:block'
               }`}
             >
@@ -128,13 +107,13 @@ export default function Navbar({
                   animate={{ opacity: 1 }}
                   exit={reduced ? undefined : { opacity: 0 }}
                   transition={fade}
-                  className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-1"
+                  className="flex min-h-9 min-w-0 flex-1 items-center justify-between gap-1 sm:min-h-11"
                 >
                 <LayoutGroup id="navbar-pill">
-                  <nav aria-label="Main" className="flex items-center justify-between text-[clamp(11px,3.4vw,14px)] font-medium max-sm:flex-1 sm:mx-auto sm:justify-center sm:gap-1">
+                  <nav aria-label="Main" className="flex min-w-0 items-center justify-between text-[11px] font-medium max-sm:flex-1 sm:mx-auto sm:justify-center sm:gap-1 sm:text-sm">
                     {links.map(([id, label]) => (
                       <a key={id} href={id === 'support' ? '/support' : id === 'properties' ? '/properties' : `/#${id}`} aria-current={active === id ? 'location' : undefined}
-                        className="relative isolate rounded-full px-[1.6vw] py-3 transition-colors hover:bg-white/20 sm:px-4">
+                        className="relative isolate shrink-0 rounded-full px-2 py-2 transition-colors hover:bg-white/20 sm:px-4 sm:py-3">
                         {active === id && (
                           <motion.span aria-hidden="true" layoutId="nav-highlight"
                             transition={reduced ? { duration: 0 } : { type: 'tween', duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
@@ -146,13 +125,13 @@ export default function Navbar({
                   </nav>
                 </LayoutGroup>
                 {session ? (
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                     <a
                       href="/account?tab=saved"
                       aria-label="Saved properties"
                       title="Saved properties"
                       aria-current={isSavedView ? 'page' : undefined}
-                      className={`relative flex size-10 shrink-0 items-center justify-center rounded-full border transition ${
+                      className={`relative flex size-8 shrink-0 items-center justify-center rounded-full border transition sm:size-10 ${
                         isSavedView
                           ? 'border-ink bg-ink text-white shadow-md'
                           : 'border-white/80 bg-white/75 text-ink shadow-xs hover:bg-white'
@@ -175,83 +154,38 @@ export default function Navbar({
                       )}
                     </a>
 
-                    <div ref={menuRef} className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setMenuOpen((prev) => !prev)}
-                        aria-label="Open profile menu"
-                        aria-expanded={menuOpen}
-                        aria-current={path === '/account' && !isSavedView ? 'page' : undefined}
-                        className={`flex cursor-pointer items-center gap-2 rounded-full border p-1 pr-2.5 text-xs font-medium transition sm:pr-3 sm:text-sm ${
-                          path === '/account' && !isSavedView
-                            ? 'border-ink bg-ink text-white shadow-md'
-                            : 'border-white/80 bg-white/75 text-ink shadow-xs hover:bg-white'
-                        }`}
-                      >
-                        {session.user.avatar && !avatarFailed ? (
-                          <img
-                            src={session.user.avatar}
-                            alt={session.user.username}
-                            onError={() => setAvatarFailed(true)}
-                            className="size-8 rounded-full object-cover ring-1 ring-ink/10"
-                            referrerPolicy="no-referrer"
-                          />
-                        ) : (
-                          <span className="flex size-8 items-center justify-center rounded-full bg-ink text-white">
-                            <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true">
-                              <path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12Zm0 2c-4.1 0-7.5 2.1-7.5 4.75V20h15v-1.25C19.5 16.1 16.1 14 12 14Z" />
-                            </svg>
-                          </span>
-                        )}
-                        <span className="hidden max-w-24 truncate sm:inline">{session.user.username}</span>
-                        {unreadCount > 0 && (
-                          <span className="flex min-w-4.5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] leading-4 font-bold text-white">
-                            {unreadCount > 9 ? '9+' : unreadCount}
-                          </span>
-                        )}
-                      </button>
-
-                      {menuOpen && (
-                        <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-white/70 bg-white/95 p-2 text-ink shadow-xl shadow-sky-950/15 backdrop-blur-xl">
-                          <div className="border-b border-ink/10 px-3 py-2">
-                            <p className="truncate text-sm font-semibold">{session.user.username}</p>
-                            <p className="truncate text-xs text-ink/65">{session.user.email}</p>
-                          </div>
-                          <a
-                            href="/account"
-                            onClick={() => setMenuOpen(false)}
-                            aria-current={path === '/account' ? 'page' : undefined}
-                            className={`mt-1 block rounded-xl px-3 py-2 text-sm font-medium transition ${
-                              path === '/account' ? 'bg-sky-100 font-semibold text-ink' : 'hover:bg-sky-50'
-                            }`}
-                          >
-                            Profile &amp; Account
-                          </a>
-                          <a
-                            href="/account?tab=inquiries"
-                            onClick={() => setMenuOpen(false)}
-                            className="mt-0.5 flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium transition hover:bg-sky-50"
-                          >
-                            <span>My Inquiries</span>
-                            {unreadCount > 0 && (
-                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                                {unreadCount}
-                              </span>
-                            )}
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMenuOpen(false)
-                              onLogout()
-                            }}
-                            className="mt-0.5 block w-full cursor-pointer rounded-xl px-3 py-2 text-left text-sm font-medium text-red-700 transition hover:bg-red-50"
-                          >
-                            Logout
-                          </button>
-                        </div>
+                    <a
+                      href="/account"
+                      aria-label="Open profile page"
+                      aria-current={path === '/account' && !isSavedView ? 'page' : undefined}
+                      className={`relative flex shrink-0 cursor-pointer items-center gap-2 rounded-full border p-0.5 text-xs font-medium transition sm:p-1 sm:pr-3 sm:text-sm ${
+                        path === '/account' && !isSavedView
+                          ? 'border-ink bg-ink text-white shadow-md'
+                          : 'border-white/80 bg-white/75 text-ink shadow-xs hover:bg-white'
+                      }`}
+                    >
+                      {session.user.avatar && !avatarFailed ? (
+                        <img
+                          src={session.user.avatar}
+                          alt={session.user.username}
+                          onError={() => setAvatarFailed(true)}
+                          className="size-7 rounded-full object-cover ring-1 ring-ink/10 sm:size-8"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <span className="flex size-7 items-center justify-center rounded-full bg-ink text-white sm:size-8">
+                          <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true">
+                            <path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12Zm0 2c-4.1 0-7.5 2.1-7.5 4.75V20h15v-1.25C19.5 16.1 16.1 14 12 14Z" />
+                          </svg>
+                        </span>
                       )}
-                    </div>
+                      <span className="hidden max-w-24 truncate sm:inline">{session.user.username}</span>
+                      {unreadCount > 0 && (
+                        <span className="flex min-w-4.5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] leading-4 font-bold text-white">
+                          {unreadCount > 9 ? '9+' : unreadCount}
+                        </span>
+                      )}
+                    </a>
                   </div>
               ) : (
                 <a className="nav-action" href="/login" aria-current={path === '/login' ? 'page' : undefined}>Login</a>
@@ -268,10 +202,10 @@ export default function Navbar({
             transition={morph}
             className={`relative overflow-hidden rounded-full border ${
               activeSearchOpen
-                ? `flex h-[52px] min-w-0 flex-1 items-center sm:h-[58px] ${shellClass}`
+                ? `flex h-[46px] min-w-0 flex-1 items-center sm:h-[58px] ${shellClass}`
                 : propertyQuery
-                  ? 'flex h-[52px] w-[52px] shrink-0 items-center justify-center border-ink bg-ink text-white shadow-md sm:h-[58px] sm:w-[58px]'
-                  : `flex h-[52px] w-[52px] shrink-0 items-center justify-center ${shellClass} text-ink hover:bg-white/80 sm:h-[58px] sm:w-[58px]`
+                  ? 'flex h-[46px] w-[46px] shrink-0 items-center justify-center border-ink bg-ink text-white shadow-md sm:h-[58px] sm:w-[58px]'
+                  : `flex h-[46px] w-[46px] shrink-0 items-center justify-center ${shellClass} text-ink hover:bg-white/80 sm:h-[58px] sm:w-[58px]`
             }`}
           >
             <AnimatePresence mode="popLayout" initial={false}>
