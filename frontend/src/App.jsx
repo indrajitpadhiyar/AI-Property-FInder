@@ -159,6 +159,7 @@ export default function App() {
         return
       }
       const nowIso = new Date().toISOString()
+      const outgoingPayload = { ...payload, senderId: session.user.id }
       setInquiries((prev) =>
         prev.map((item) => {
           const matches = payload.inquiryId
@@ -169,13 +170,14 @@ export default function App() {
           return {
             ...item,
             lastMessage: payload.text,
+            unreadCount: 0,
             messages: [...(item.messages || []), { sender: senderRole, text: payload.text, createdAt: nowIso }],
           }
         })
       )
       const socket = socketRef.current
       if (socket?.connected) {
-        socket.emit('chat:send', payload, (res) => {
+        socket.emit('chat:send', outgoingPayload, (res) => {
           if (res?.ok && res.inquiry) {
             setInquiries((prev) => {
               const next = mergeInquiryThread(prev, res.inquiry)
@@ -184,8 +186,12 @@ export default function App() {
             })
             return
           }
+          if (res?.code === 'SESSION_MISMATCH') {
+            window.location.reload()
+            return
+          }
           if (res && !res.ok) {
-            sendChatMessage(session.token, payload)
+            sendChatMessage(session.token, outgoingPayload)
               .then((data) => {
                 if (!data?.inquiry) return
                 setInquiries((prev) => {
@@ -200,7 +206,7 @@ export default function App() {
         return
       }
 
-      const data = await sendChatMessage(session.token, payload)
+      const data = await sendChatMessage(session.token, outgoingPayload)
       if (data?.inquiry) {
         setInquiries((prev) => {
           const next = mergeInquiryThread(prev, data.inquiry)
@@ -313,7 +319,28 @@ export default function App() {
       setSearch(window.location.search)
     }
     window.addEventListener('popstate', syncPath)
-    return () => window.removeEventListener('popstate', syncPath)
+    return () => {
+      window.removeEventListener('popstate', syncPath)
+    }
+  }, [])
+
+  useEffect(() => {
+    function handleStorageSync(event) {
+      if (event.key !== 'landhub.token') return
+      const nextToken = event.newValue || ''
+      if (!nextToken) {
+        setSession(null)
+        setInquiries([])
+        return
+      }
+      fetchCurrentUser(nextToken)
+        .then((data) => {
+          setSession({ user: data.user, token: data?.token || nextToken })
+        })
+        .catch(() => {})
+    }
+    window.addEventListener('storage', handleStorageSync)
+    return () => window.removeEventListener('storage', handleStorageSync)
   }, [])
 
   const [showIntro, setShowIntro] = useState(() => {
@@ -373,6 +400,7 @@ export default function App() {
     socket.on('disconnect', () => setSocketConnected(false))
     socket.on('chat:instant_message', (payload) => {
       if (!payload?.inquiryId || !payload?.message) return
+      if (payload.senderId && payload.senderId === session?.user?.id) return
       setInquiries((prev) => {
         const idx = prev.findIndex((item) => item.id === payload.inquiryId)
         if (idx === -1) {

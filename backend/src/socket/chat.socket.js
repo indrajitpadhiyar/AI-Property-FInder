@@ -179,8 +179,17 @@ export function attachChatSocket(httpServer) {
           brokerName = "LandHub Advisor",
           brokerRole = "Verified Property Advisor",
           brokerPhoto = "",
+          senderId,
           text,
         } = payload ?? {};
+
+        if (senderId && String(senderId) !== String(socket.userId)) {
+          return reply({
+            ok: false,
+            code: "SESSION_MISMATCH",
+            message: "Your active account changed in another tab. Please refresh the page.",
+          });
+        }
 
         if (typeof propertyId !== "string" || !propertyId.trim() || typeof text !== "string" || !text.trim()) {
           return reply({ ok: false, message: "Property ID and message text are required." });
@@ -212,6 +221,7 @@ export function attachChatSocket(httpServer) {
             inquiryId: cachedMeta.id,
             propertyId: cachedMeta.propertyId,
             propertyTitle: cachedMeta.propertyTitle,
+            senderId: String(socket.userId),
             message: { sender: senderRole, text: cleanText, createdAt: now.toISOString() },
           };
 
