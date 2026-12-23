@@ -222,11 +222,13 @@ export default function App() {
     }
 
     const token = getStoredToken()
-    if (!token) return
     let cancelled = false
     fetchCurrentUser(token)
       .then((data) => {
-        if (!cancelled) setSession({ user: data.user, token })
+        if (cancelled) return
+        const activeToken = data?.token || token
+        if (activeToken) setStoredToken(activeToken)
+        setSession({ user: data.user, token: activeToken })
       })
       .catch(() => {
         clearStoredToken()
@@ -336,15 +338,6 @@ export default function App() {
       cancelled = true
     }
   }, [session?.token])
-
-  useEffect(() => {
-    if (!session) return undefined
-    const timer = window.setTimeout(() => {
-      clearStoredToken()
-      setSession(null)
-    }, 3600000)
-    return () => window.clearTimeout(timer)
-  }, [session])
 
   useEffect(() => {
     if (showIntro || path !== '/') return

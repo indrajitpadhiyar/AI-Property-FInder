@@ -2,6 +2,8 @@ import { isProduction } from "../env/env.js";
 
 export const AUTH_COOKIE_NAME = "landhub_token";
 
+export const AUTH_COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
 export function authCookieOptions(req) {
   const secure = isProduction || Boolean(req?.secure);
   return {
@@ -9,7 +11,7 @@ export function authCookieOptions(req) {
     secure,
     sameSite: secure ? "none" : "lax",
     path: "/",
-    maxAge: 3600 * 1000,
+    maxAge: AUTH_COOKIE_MAX_AGE_MS,
   };
 }
 

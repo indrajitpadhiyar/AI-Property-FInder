@@ -7,7 +7,7 @@ test("authCookieOptions sets secure SameSite=none in production and lax in dev",
   const devOpts = authCookieOptions({ secure: false });
   assert.equal(devOpts.httpOnly, true);
   assert.equal(devOpts.path, "/");
-  assert.equal(devOpts.maxAge, 3600 * 1000);
+  assert.equal(devOpts.maxAge, 30 * 24 * 60 * 60 * 1000);
 
   const httpsOpts = authCookieOptions({ secure: true });
   assert.equal(httpsOpts.httpOnly, true);

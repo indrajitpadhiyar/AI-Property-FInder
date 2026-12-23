@@ -37,6 +37,10 @@ function signAppToken(userId) {
   return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: "1h" });
 }
 
+function signCookieToken(userId) {
+  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: "30d" });
+}
+
 async function hashPassword(password) {
   const salt = randomBytes(16).toString("hex");
   const hash = await deriveKey(password, salt, 64);
@@ -89,7 +93,7 @@ export async function register(req, res) {
     authProvider: "local",
   });
   const token = signAppToken(user.id);
-  setAuthCookie(res, req, token);
+  setAuthCookie(res, req, signCookieToken(user.id));
   res.status(201).json({ user: publicUser(user), token });
 }
 
@@ -106,7 +110,7 @@ export async function login(req, res) {
     return res.status(401).json({ message: "Invalid email or password" });
   }
   const token = signAppToken(user.id);
-  setAuthCookie(res, req, token);
+  setAuthCookie(res, req, signCookieToken(user.id));
   res.json({ user: publicUser(user), token });
 }
 
@@ -116,7 +120,8 @@ export function logout(req, res) {
 }
 
 export function getMe(req, res) {
-  res.json({ user: publicUser(req.user) });
+  const token = signAppToken(req.user.id);
+  res.json({ user: publicUser(req.user), token });
 }
 
 export async function updateMe(req, res) {
@@ -298,8 +303,7 @@ export async function googleCallback(req, res) {
       });
     }
 
-    const token = signAppToken(user.id);
-    setAuthCookie(res, req, token);
+    setAuthCookie(res, req, signCookieToken(user.id));
 
     const exchangeCode = await storeOAuthExchangeCode(user.id);
     return res.redirect(`${FRONTEND_URL}/?code=${encodeURIComponent(exchangeCode)}`);
@@ -324,6 +328,6 @@ export async function exchangeGoogleCode(req, res) {
     return res.status(404).json({ message: "User not found." });
   }
   const token = signAppToken(user.id);
-  setAuthCookie(res, req, token);
+  setAuthCookie(res, req, signCookieToken(user.id));
   return res.json({ user: publicUser(user), token });
 }
