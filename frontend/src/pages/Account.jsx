@@ -2,7 +2,7 @@ import Dashboard from './Dashboard'
 import { useState } from 'react'
 import MobileVerificationModal from '../components/MobileVerificationModal'
 import ModernSelect from '../components/ModernSelect'
-import { propertyCatalog } from '../data/properties'
+import { defaultBroker, propertyCatalog } from '../data/properties'
 import {
   changePassword,
   submitIdVerification,
@@ -87,7 +87,9 @@ export default function Account({
   initialTab = '',
   session,
   savedIds = [],
+  inquiries = [],
   onToggleSave,
+  onOpenChatById,
   onUserUpdate,
   onLogout,
   onNavigateLogin,
@@ -289,7 +291,14 @@ export default function Account({
 
         {/* Main Account Content */}
         <section className="min-w-0">
-          {activeTab === 'dashboard' && <Dashboard user={user} selectTab={setActiveTab} />}
+          {activeTab === 'dashboard' && (
+            <Dashboard
+              user={user}
+              savedCount={savedIds.length}
+              inquiryCount={inquiries.length}
+              selectTab={setActiveTab}
+            />
+          )}
 
           {activeTab === 'saved' &&
             (savedIds.length === 0 ? (
@@ -347,12 +356,72 @@ export default function Account({
             ))}
 
           {activeTab === 'inquiries' &&
-            renderEmptySection(
-              'My Inquiries',
-              'Track your property viewing requests, chat messages, and support inquiries in one place.',
-              '/support/form',
-              'Send an inquiry'
-            )}
+            (inquiries.length === 0 ? (
+              renderEmptySection(
+                'My Inquiries',
+                'Start a chat on any property listing to connect with its broker and track your inquiries here.',
+                '/properties',
+                'Browse properties'
+              )
+            ) : (
+              <div className="rounded-3xl bg-white p-6 shadow-xl shadow-sky-950/5 sm:p-8">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-2xl font-bold tracking-tight">My Inquiries</h2>
+                    <p className="mt-1 text-sm text-ink/70">
+                      {inquiries.length} active broker conversation{inquiries.length === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                  <a
+                    href="/properties"
+                    className="rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-sky-900"
+                  >
+                    Explore properties →
+                  </a>
+                </div>
+
+                <div className="mt-6 space-y-3.5">
+                  {inquiries.map((inq) => (
+                    <div
+                      key={inq.propertyId}
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-ink/10 bg-sky-50/40 p-4 transition hover:bg-sky-50/80"
+                    >
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <img
+                          src={inq.brokerPhoto || defaultBroker.photo}
+                          alt={inq.brokerName}
+                          className="size-13 shrink-0 rounded-full object-cover ring-2 ring-white shadow-xs"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-sm font-bold text-ink">{inq.brokerName}</p>
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                              Broker
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-xs font-semibold text-sky-800">
+                            Property: {inq.propertyTitle}
+                            {inq.propertyLocation ? ` • ${inq.propertyLocation}` : ''}
+                            {inq.propertyPrice ? ` (${inq.propertyPrice})` : ''}
+                          </p>
+                          <p className="mt-1 truncate text-xs text-ink/65">
+                            {inq.lastMessage || 'Conversation started'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onOpenChatById?.(inq.propertyId)}
+                        className="shrink-0 cursor-pointer rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-900"
+                      >
+                        Open Chat →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
 
           {activeTab === 'properties' &&
             renderEmptySection(

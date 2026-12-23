@@ -4,6 +4,7 @@ import 'locomotive-scroll/locomotive-scroll.css'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Intro from './components/Intro/Intro'
 import Account from './pages/Account'
+import ChatPage from './pages/ChatPage'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import PostProperty from './pages/PostProperty'
@@ -15,19 +16,44 @@ import Navbar from './layouts/Navbar'
 import Footer from './layouts/Footer'
 import LegalNotice from './pages/LegalNotice'
 import Terms from './pages/Terms'
-import { clearStoredToken, exchangeGoogleCode, fetchCurrentUser, getStoredToken, logoutSession, setStoredToken } from './lib/auth'
+import { defaultBroker, featuredDetailProperties, propertyCatalog } from './data/properties'
+import {
+  clearStoredToken,
+  createOrOpenInquiry,
+  exchangeGoogleCode,
+  fetchCurrentUser,
+  fetchInquiries,
+  getStoredToken,
+  logoutSession,
+  sendChatMessage,
+  setStoredToken,
+} from './lib/auth'
 
 const introKey = 'landhub.introShown'
 const savedKey = 'landhub.savedProperties'
+const inquiriesKey = 'landhub.inquiries'
 
-function readSavedIds() {
+function readStoredList(key) {
   try {
-    const raw = window.localStorage.getItem(savedKey)
+    const raw = window.localStorage.getItem(key)
     const parsed = raw ? JSON.parse(raw) : []
     return Array.isArray(parsed) ? parsed : []
   } catch {
     return []
   }
+}
+
+function writeStoredList(key, list) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(list))
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+function mergeInquiryThread(list, incoming) {
+  if (!incoming?.propertyId) return list
+  return [incoming, ...list.filter((item) => item.propertyId !== incoming.propertyId)]
 }
 
 export default function App() {
@@ -40,7 +66,8 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [oauthCode] = useState(() => new URLSearchParams(window.location.search).get('code') || '')
   const [oauthError, setOauthError] = useState(() => new URLSearchParams(window.location.search).get('error') || '')
-  const [savedIds, setSavedIds] = useState(() => readSavedIds())
+  const [savedIds, setSavedIds] = useState(() => readStoredList(savedKey))
+  const [inquiries, setInquiries] = useState(() => readStoredList(inquiriesKey))
   const [propertyQuery, setPropertyQuery] = useState('')
 
   const navigate = useCallback((url) => {
@@ -52,14 +79,81 @@ export default function App() {
   const toggleSave = useCallback((id) => {
     setSavedIds((prev) => {
       const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-      try {
-        window.localStorage.setItem(savedKey, JSON.stringify(next))
-      } catch {
-        // Ignore storage errors in restricted contexts.
-      }
+      writeStoredList(savedKey, next)
       return next
     })
   }, [])
+
+  const openPropertyChat = useCallback(
+    (property) => {
+      if (!session?.token) {
+        navigate('/login')
+        return
+      }
+      const broker = property.broker || defaultBroker
+      const optimistic = {
+        propertyId: property.id,
+        propertyTitle: property.title,
+        propertyLocation: property.location || '',
+        propertyPrice: property.priceLabel || '',
+        brokerName: broker.name,
+        brokerRole: broker.role,
+        brokerPhoto: broker.photo,
+        lastMessage: `Started inquiry about ${property.title}`,
+        messages: [
+          {
+            sender: 'broker',
+            text: `Hi! I'm ${broker.name}. Ask me anything about ${property.title}!`,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      }
+      setInquiries((prev) => {
+        if (prev.some((item) => item.propertyId === property.id)) return prev
+        const next = mergeInquiryThread(prev, optimistic)
+        writeStoredList(inquiriesKey, next)
+        return next
+      })
+      createOrOpenInquiry(session.token, {
+        propertyId: property.id,
+        propertyTitle: property.title,
+        propertyLocation: property.location || '',
+        propertyPrice: property.priceLabel || '',
+        brokerName: broker.name,
+        brokerRole: broker.role,
+        brokerPhoto: broker.photo,
+      })
+        .then((data) => {
+          if (!data?.inquiry) return
+          setInquiries((prev) => {
+            const next = mergeInquiryThread(prev, data.inquiry)
+            writeStoredList(inquiriesKey, next)
+            return next
+          })
+        })
+        .catch(() => {})
+      navigate(`/chat?property=${encodeURIComponent(property.id)}`)
+    },
+    [navigate, session]
+  )
+
+  const handleSendChatMessage = useCallback(
+    async (payload) => {
+      if (!session?.token) {
+        navigate('/login')
+        return
+      }
+      const data = await sendChatMessage(session.token, payload)
+      if (data?.inquiry) {
+        setInquiries((prev) => {
+          const next = mergeInquiryThread(prev, data.inquiry)
+          writeStoredList(inquiriesKey, next)
+          return next
+        })
+      }
+    },
+    [navigate, session]
+  )
 
   const handleAuthSuccess = useCallback((result) => {
     if (result?.token) setStoredToken(result.token)
@@ -173,6 +267,22 @@ export default function App() {
   }, [session, path])
 
   useEffect(() => {
+    if (!session?.token) return
+    let cancelled = false
+    fetchInquiries(session.token)
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.inquiries)) {
+          setInquiries(data.inquiries)
+          writeStoredList(inquiriesKey, data.inquiries)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [session?.token])
+
+  useEffect(() => {
     if (!session) return undefined
     const timer = window.setTimeout(() => {
       clearStoredToken()
@@ -202,6 +312,37 @@ export default function App() {
     }
   }, [showIntro, path])
 
+  useEffect(() => {
+    if (effectivePath !== '/chat' || !session?.token) return
+    const requestedPropertyId = new URLSearchParams(search).get('property') || ''
+    if (!requestedPropertyId) return
+    const targetProperty =
+      propertyCatalog.find((p) => p.id === requestedPropertyId) ||
+      featuredDetailProperties.find((p) => p.id === requestedPropertyId)
+    if (!targetProperty) return
+    if (inquiries.some((item) => item.propertyId === targetProperty.id)) return
+
+    const broker = targetProperty.broker || defaultBroker
+    createOrOpenInquiry(session.token, {
+      propertyId: targetProperty.id,
+      propertyTitle: targetProperty.title,
+      propertyLocation: targetProperty.location || '',
+      propertyPrice: targetProperty.priceLabel || '',
+      brokerName: broker.name,
+      brokerRole: broker.role,
+      brokerPhoto: broker.photo,
+    })
+      .then((data) => {
+        if (!data?.inquiry) return
+        setInquiries((prev) => {
+          const next = mergeInquiryThread(prev, data.inquiry)
+          writeStoredList(inquiriesKey, next)
+          return next
+        })
+      })
+      .catch(() => {})
+  }, [effectivePath, search, session, inquiries])
+
   if (showIntro) {
     return <Intro onComplete={() => setShowIntro(false)} />
   }
@@ -213,10 +354,29 @@ export default function App() {
         session={session}
         savedIds={savedIds}
         onToggleSave={toggleSave}
+        onOpenChat={openPropertyChat}
         onNavigateLogin={() => navigate('/login')}
-        onNavigateSupport={() => navigate('/support/form')}
         query={propertyQuery}
         onQueryChange={setPropertyQuery}
+      />
+    )
+  }
+  if (effectivePath === '/chat') {
+    const requestedPropertyId = new URLSearchParams(search).get('property') || ''
+    const activeProperty =
+      propertyCatalog.find((p) => p.id === requestedPropertyId) ||
+      featuredDetailProperties.find((p) => p.id === requestedPropertyId) ||
+      null
+    content = (
+      <ChatPage
+        session={session}
+        inquiries={inquiries}
+        activeProperty={activeProperty}
+        onSelectProperty={(id) => navigate(`/chat?property=${encodeURIComponent(id)}`)}
+        onSendMessage={handleSendChatMessage}
+        onNavigateLogin={() => navigate('/login')}
+        onNavigateInquiries={() => navigate('/account?tab=inquiries')}
+        onNavigateProperties={() => navigate('/properties')}
       />
     )
   }
@@ -241,7 +401,9 @@ export default function App() {
         initialTab={requestedTab}
         session={session}
         savedIds={savedIds}
+        inquiries={inquiries}
         onToggleSave={toggleSave}
+        onOpenChatById={(propertyId) => navigate(`/chat?property=${encodeURIComponent(propertyId)}`)}
         onUserUpdate={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
         onLogout={handleLogout}
         onNavigateLogin={() => navigate('/login')}
@@ -252,7 +414,7 @@ export default function App() {
     content = <Login initialError={oauthError} onSuccess={handleAuthSuccess} />
   }
 
-  const showPageFooter = effectivePath !== '/' && effectivePath !== '/login'
+  const showPageFooter = effectivePath !== '/' && effectivePath !== '/login' && effectivePath !== '/chat'
 
   return (
     <div onClick={followLink}>

@@ -1053,10 +1053,12 @@
     const chatMessages = document.getElementById('chatMessages');
 
     function openChat() {
-      chatOverlay.classList.add('open');
-      chatOverlay.setAttribute('aria-hidden', 'false');
-      document.body.classList.add('chat-open');
-      setTimeout(() => chatInput.focus(), 120);
+      const targetUrl = '/chat?property=aurora-villa';
+      if (window.top && window.top !== window) {
+        window.top.location.href = targetUrl;
+      } else {
+        window.location.href = targetUrl;
+      }
     }
     function closeChat() {
       chatOverlay.classList.remove('open');
@@ -1098,8 +1100,3 @@
   </script>
 </body>
 </html>
-
-
-
-
-

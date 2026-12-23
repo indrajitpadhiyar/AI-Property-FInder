@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import defaultPropertyImage from '../assets/323780.jpg'
 import ModernSelect from '../components/ModernSelect'
-import { propertyCatalog } from '../data/properties'
+import { defaultBroker, propertyCatalog } from '../data/properties'
 import { apiUrl } from '../lib/auth'
 
 const categories = ['All', 'Buy', 'Rent', 'Sell', 'Villa', 'Commercial']
@@ -21,8 +21,8 @@ export default function Properties({
   session,
   savedIds = [],
   onToggleSave,
+  onOpenChat,
   onNavigateLogin,
-  onNavigateSupport,
   query = '',
   onQueryChange,
 }) {
@@ -82,12 +82,12 @@ export default function Properties({
     return list
   }, [allProperties, query, category, sortBy])
 
-  function handleInquiry() {
+  function handleInquiry(property) {
     if (!session?.user) {
       onNavigateLogin()
       return
     }
-    onNavigateSupport()
+    onOpenChat?.(property)
   }
 
   return (
@@ -237,10 +237,10 @@ export default function Properties({
                       </a>
                       <button
                         type="button"
-                        onClick={handleInquiry}
+                        onClick={() => handleInquiry(item)}
                         className="flex-1 cursor-pointer rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-900"
                       >
-                        Inquire ↗
+                        Chat / Inquire ↗
                       </button>
                     </div>
                   </div>
@@ -287,6 +287,18 @@ export default function Properties({
               </p>
               <p className="mt-4 text-sm leading-relaxed text-ink/80">{selected.description}</p>
 
+              <div className="mt-5 flex items-center gap-3 rounded-2xl bg-sky-50/70 p-3">
+                <img
+                  src={selected.broker?.photo || defaultBroker.photo}
+                  alt={selected.broker?.name || defaultBroker.name}
+                  className="size-10 shrink-0 rounded-full object-cover"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{selected.broker?.name || defaultBroker.name}</p>
+                  <p className="truncate text-xs text-ink/65">{selected.broker?.role || defaultBroker.role}</p>
+                </div>
+              </div>
+
               <div className="mt-5 flex flex-wrap gap-2">
                 {selected.highlights.map((tag) => (
                   <span key={tag} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
@@ -299,12 +311,13 @@ export default function Properties({
                 <button
                   type="button"
                   onClick={() => {
+                    const target = selected
                     setSelected(null)
-                    handleInquiry()
+                    handleInquiry(target)
                   }}
                   className="flex-1 cursor-pointer rounded-full bg-[#1d6ef5] px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
                 >
-                  Send Inquiry / Chat
+                  Open Full Chat
                 </button>
                 <button
                   type="button"

@@ -35,7 +35,7 @@ function Badge({ name }) {
   return <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-600 xl:size-12"><Icon name={name} className="size-7" /></span>
 }
 
-export default function Dashboard({ user, selectTab }) {
+export default function Dashboard({ user, savedCount = 0, inquiryCount = 0, selectTab }) {
   const google = user.authProvider === 'google'
   const actions = [
     ['plus', 'Post a Property', '/post-property'],
@@ -58,7 +58,7 @@ export default function Dashboard({ user, selectTab }) {
         {['Saved Properties', 'Active Inquiries'].map((label, index) => (
           <button key={label} onClick={() => selectTab(index ? 'inquiries' : 'saved')} className="account-card flex cursor-pointer items-center gap-4 p-4 text-left hover:bg-blue-50 xl:p-6">
             <Badge name={index ? 'chart' : 'home'} />
-            <span className="text-sm text-slate-600">{label}<strong className="mt-1 block text-3xl text-slate-950">0</strong></span>
+            <span className="text-sm text-slate-600">{label}<strong className="mt-1 block text-3xl text-slate-950">{index ? inquiryCount : savedCount}</strong></span>
           </button>
         ))}
         <div className="account-card flex flex-wrap items-center gap-3 p-4 xl:p-5">

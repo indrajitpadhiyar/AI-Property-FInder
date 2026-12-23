@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
+import Inquiry from "../model/inquiry.model.js";
 import Property from "../model/property.model.js";
 
 const router = Router();
@@ -126,18 +127,152 @@ router.post("/properties", requireAuth, async (req, res, next) => {
   }
 });
 
-router.post("/inquiries", requireAuth, (req, res) => {
-  res.status(201).json({
-    message: "Property inquiry access verified.",
-    userId: req.userId,
-  });
+function serializeInquiry(doc) {
+  return {
+    id: doc.id,
+    propertyId: doc.propertyId,
+    propertyTitle: doc.propertyTitle,
+    propertyLocation: doc.propertyLocation,
+    propertyPrice: doc.propertyPrice,
+    brokerName: doc.brokerName,
+    brokerRole: doc.brokerRole,
+    brokerPhoto: doc.brokerPhoto,
+    lastMessage: doc.lastMessage,
+    messages: doc.messages || [],
+    updatedAt: doc.updatedAt,
+    createdAt: doc.createdAt,
+  };
+}
+
+router.get("/inquiries", requireAuth, async (req, res, next) => {
+  try {
+    const items = await Inquiry.find({ user: req.userId }).sort({ updatedAt: -1 }).limit(50);
+    return res.json({ inquiries: items.map(serializeInquiry) });
+  } catch (error) {
+    return next(error);
+  }
 });
 
-router.post("/chat/messages", requireAuth, (req, res) => {
-  res.status(201).json({
-    message: "Chat access verified.",
-    senderId: req.userId,
-  });
+router.post("/inquiries", requireAuth, async (req, res, next) => {
+  try {
+    const {
+      propertyId,
+      propertyTitle,
+      propertyLocation = "",
+      propertyPrice = "",
+      brokerName = "LandHub Advisor",
+      brokerRole = "Verified Property Advisor",
+      brokerPhoto = "",
+      message,
+    } = req.body ?? {};
+
+    if (typeof propertyId !== "string" || !propertyId.trim() || typeof propertyTitle !== "string" || !propertyTitle.trim()) {
+      return res.status(400).json({ message: "Property details are required." });
+    }
+
+    const cleanMessage = typeof message === "string" ? message.trim() : "";
+    let inquiry = await Inquiry.findOne({ user: req.userId, propertyId: propertyId.trim() });
+
+    if (!inquiry) {
+      const initialMessages = cleanMessage
+        ? [
+            { sender: "user", text: cleanMessage, createdAt: new Date() },
+            {
+              sender: "broker",
+              text: `Hi! Thanks for your inquiry about ${propertyTitle.trim()}. I'm ${brokerName} — how can I help you with a visit or details?`,
+              createdAt: new Date(),
+            },
+          ]
+        : [
+            {
+              sender: "broker",
+              text: `Hi! I'm ${brokerName}. Feel free to ask anything about ${propertyTitle.trim()}!`,
+              createdAt: new Date(),
+            },
+          ];
+
+      inquiry = await Inquiry.create({
+        user: req.userId,
+        propertyId: propertyId.trim(),
+        propertyTitle: propertyTitle.trim(),
+        propertyLocation: String(propertyLocation).trim(),
+        propertyPrice: String(propertyPrice).trim(),
+        brokerName: String(brokerName).trim() || "LandHub Advisor",
+        brokerRole: String(brokerRole).trim() || "Verified Property Advisor",
+        brokerPhoto: String(brokerPhoto).trim(),
+        lastMessage: initialMessages[initialMessages.length - 1].text,
+        messages: initialMessages,
+      });
+    } else if (cleanMessage) {
+      inquiry.messages.push({ sender: "user", text: cleanMessage, createdAt: new Date() });
+      inquiry.lastMessage = cleanMessage;
+      await inquiry.save();
+    }
+
+    return res.status(201).json({
+      message: "Inquiry saved.",
+      inquiry: serializeInquiry(inquiry),
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post("/chat/messages", requireAuth, async (req, res, next) => {
+  try {
+    const {
+      propertyId,
+      propertyTitle = "Property Inquiry",
+      propertyLocation = "",
+      propertyPrice = "",
+      brokerName = "LandHub Advisor",
+      brokerRole = "Verified Property Advisor",
+      brokerPhoto = "",
+      text,
+    } = req.body ?? {};
+
+    if (typeof propertyId !== "string" || !propertyId.trim() || typeof text !== "string" || !text.trim()) {
+      return res.status(400).json({ message: "Property ID and message text are required." });
+    }
+
+    const cleanText = text.trim();
+    let inquiry = await Inquiry.findOne({ user: req.userId, propertyId: propertyId.trim() });
+
+    if (!inquiry) {
+      inquiry = await Inquiry.create({
+        user: req.userId,
+        propertyId: propertyId.trim(),
+        propertyTitle: String(propertyTitle).trim(),
+        propertyLocation: String(propertyLocation).trim(),
+        propertyPrice: String(propertyPrice).trim(),
+        brokerName: String(brokerName).trim() || "LandHub Advisor",
+        brokerRole: String(brokerRole).trim() || "Verified Property Advisor",
+        brokerPhoto: String(brokerPhoto).trim(),
+        lastMessage: cleanText,
+        messages: [
+          { sender: "user", text: cleanText, createdAt: new Date() },
+          {
+            sender: "broker",
+            text: `Thanks for reaching out about ${String(propertyTitle).trim()}! I've received your message and will share details shortly.`,
+            createdAt: new Date(),
+          },
+        ],
+      });
+      inquiry.lastMessage = inquiry.messages[inquiry.messages.length - 1].text;
+      await inquiry.save();
+    } else {
+      inquiry.messages.push({ sender: "user", text: cleanText, createdAt: new Date() });
+      inquiry.lastMessage = cleanText;
+      await inquiry.save();
+    }
+
+    return res.status(201).json({
+      message: "Message sent.",
+      inquiry: serializeInquiry(inquiry),
+    });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 export default router;
