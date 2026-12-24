@@ -228,6 +228,7 @@ export function attachChatSocket(httpServer) {
             propertyId: cachedMeta.propertyId,
             propertyTitle: cachedMeta.propertyTitle,
             senderId: String(socket.userId),
+            senderPublicKey: socket.user?.e2eePublicKey || "",
             message: { sender: senderRole, text: cleanText, createdAt: now.toISOString() },
           };
 

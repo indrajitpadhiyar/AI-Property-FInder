@@ -490,19 +490,39 @@ export default function App() {
           .catch(() => {})
         return
       }
-      const partnerPub = getPartnerPublicKey(existing)
+      const partnerPub = payload.senderPublicKey || getPartnerPublicKey(existing)
       const decryptedText = await decryptFromPartner(
         payload.message.text,
         e2eeRef.current?.privateKey,
         partnerPub
       )
+      if (decryptedText === '🔒 Encrypted message') {
+        fetchInquiries(session.token)
+          .then(async (data) => {
+            if (Array.isArray(data?.inquiries)) {
+              const decrypted = await Promise.all(
+                data.inquiries.map((item) => decryptInquiryThread(item, e2eeRef.current?.privateKey))
+              )
+              setInquiries(decrypted)
+              writeStoredList(inquiriesKey, decrypted)
+            }
+          })
+          .catch(() => {})
+        return
+      }
       const decryptedMsg = { ...payload.message, text: decryptedText }
       setInquiries((prev) => {
         const idx = prev.findIndex((item) => item.id === payload.inquiryId)
         if (idx === -1) return prev
         const target = prev[idx]
+        const keyPatch = payload.senderPublicKey
+          ? target.isOwnerView
+            ? { buyerPublicKey: payload.senderPublicKey }
+            : { ownerPublicKey: payload.senderPublicKey }
+          : {}
         const updated = {
           ...target,
+          ...keyPatch,
           lastMessage: decryptedText,
           unreadCount: (target.unreadCount || 0) + 1,
           messages: [...(target.messages || []), decryptedMsg],
