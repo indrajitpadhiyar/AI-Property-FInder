@@ -534,6 +534,7 @@ export default function App() {
     })
     socket.on('chat:notification', (notif) => {
       if (!notif?.propertyTitle) return
+      if (window.location.pathname.replace(/\/$/, '') === '/chat') return
       setChatNotification(notif)
     })
 
@@ -783,7 +784,7 @@ export default function App() {
       {content}
       {showPageFooter && <Footer isHome={false} />}
 
-      {chatNotification && (
+      {chatNotification && effectivePath !== '/chat' && (
         <div
           role="status"
           className="fixed right-4 bottom-4 z-50 flex w-[min(92vw,360px)] items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-ink shadow-2xl shadow-sky-950/20"
@@ -805,7 +806,6 @@ export default function App() {
               New Inquiry • {chatNotification.propertyTitle}
             </p>
             <p className="truncate text-sm font-semibold">{chatNotification.senderName}</p>
-            <p className="mt-0.5 line-clamp-2 text-xs text-ink/70">{chatNotification.text}</p>
             <div className="mt-2.5 flex items-center gap-2">
               <button
                 type="button"
