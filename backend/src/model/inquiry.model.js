@@ -25,6 +25,7 @@ const inquirySchema = new mongoose.Schema(
     lastMessage: { type: String, trim: true, default: "" },
     unreadByOwner: { type: Number, default: 0 },
     unreadByUser: { type: Number, default: 0 },
+    deletedBy: { type: [mongoose.Schema.Types.ObjectId], default: [] },
     messages: { type: [messageSchema], default: [] },
   },
   { timestamps: true }

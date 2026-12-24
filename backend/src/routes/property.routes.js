@@ -513,6 +513,7 @@ router.get("/inquiries", requireAuth, async (req, res, next) => {
     const ownedProps = await Property.find({ owner: req.userId }).select("_id");
     const ownedPropIds = ownedProps.map((p) => p.id);
     const items = await Inquiry.find({
+      deletedBy: { $ne: req.userId },
       $or: [
         { user: req.userId },
         { owner: req.userId },
@@ -570,23 +571,27 @@ router.delete("/inquiries/:id", requireAuth, async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ message: "Invalid inquiry ID." });
     }
-    const deleted = await Inquiry.findOneAndDelete({
+    const inquiry = await Inquiry.findOne({
       _id: req.params.id,
       $or: [{ user: req.userId }, { owner: req.userId }],
     });
-    if (!deleted) {
+    if (!inquiry) {
       return res.status(404).json({ message: "Inquiry not found." });
     }
-    await invalidateInquiryMeta(req.params.id);
+    const alreadyDeleted = (inquiry.deletedBy || []).some((id) => String(id) === String(req.userId));
+    if (!alreadyDeleted) {
+      inquiry.deletedBy = [...(inquiry.deletedBy || []), req.userId];
+    }
+    if (inquiry.owner && refId(inquiry.owner) === String(req.userId)) {
+      inquiry.unreadByOwner = 0;
+    } else {
+      inquiry.unreadByUser = 0;
+    }
+    await inquiry.save();
 
     const io = req.app.get("io");
     if (io) {
-      const buyerId = refId(deleted.user);
-      const ownerId = refId(deleted.owner);
-      if (buyerId) io.to(`user:${buyerId}`).emit("chat:inquiry_deleted", { id: req.params.id });
-      if (ownerId && ownerId !== buyerId) {
-        io.to(`user:${ownerId}`).emit("chat:inquiry_deleted", { id: req.params.id });
-      }
+      io.to(`user:${req.userId}`).emit("chat:inquiry_deleted", { id: req.params.id });
     }
 
     return res.json({ ok: true, id: req.params.id });
@@ -694,9 +699,12 @@ router.post("/inquiries", requireAuth, async (req, res, next) => {
         const storedText = encryptChatAtRest(cleanMessage);
         inquiry.messages.push({ sender: "user", text: storedText, createdAt: new Date() });
         inquiry.lastMessage = storedText;
+        inquiry.deletedBy = [];
         if (inquiry.owner && String(inquiry.owner) !== String(req.userId)) {
           inquiry.unreadByOwner = (inquiry.unreadByOwner || 0) + 1;
         }
+      } else {
+        inquiry.deletedBy = (inquiry.deletedBy || []).filter((id) => String(id) !== String(req.userId));
       }
       await inquiry.save();
     }
@@ -789,6 +797,7 @@ router.post("/chat/messages", requireAuth, async (req, res, next) => {
       const isOwnerSender = Boolean(inquiry.owner && String(inquiry.owner) === String(req.userId));
       inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: storedText, createdAt: new Date() });
       inquiry.lastMessage = storedText;
+      inquiry.deletedBy = [];
       if (isOwnerSender) {
         inquiry.unreadByUser = (inquiry.unreadByUser || 0) + 1;
         inquiry.unreadByOwner = 0;

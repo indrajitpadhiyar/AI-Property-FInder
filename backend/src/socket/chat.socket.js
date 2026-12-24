@@ -257,8 +257,8 @@ export function attachChatSocket(httpServer) {
               ? { unreadByOwner: 1 }
               : {};
           const setUpdate = isOwnerSender
-            ? { lastMessage: storedText, unreadByOwner: 0 }
-            : { lastMessage: storedText, unreadByUser: 0 };
+            ? { lastMessage: storedText, unreadByOwner: 0, deletedBy: [] }
+            : { lastMessage: storedText, unreadByUser: 0, deletedBy: [] };
 
           await Inquiry.updateOne(
             { _id: cachedMeta.id },
@@ -315,6 +315,7 @@ export function attachChatSocket(httpServer) {
           const isOwnerSender = Boolean(inquiry.owner && refId(inquiry.owner) === String(socket.userId));
           inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: storedText, createdAt: now });
           inquiry.lastMessage = storedText;
+          inquiry.deletedBy = [];
           if (isOwnerSender) {
             inquiry.unreadByUser = (inquiry.unreadByUser || 0) + 1;
             inquiry.unreadByOwner = 0;
