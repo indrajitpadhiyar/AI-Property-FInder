@@ -7,6 +7,7 @@ import Inquiry from "../model/inquiry.model.js";
 import Property from "../model/property.model.js";
 import { uploadPropertyImage } from "../services/cloudinary.service.js";
 import { cacheInquiryMeta, emitInquiryUpdate, invalidateInquiryMeta } from "../socket/chat.socket.js";
+import { decryptChatAtRest, encryptChatAtRest } from "../utils/chatCrypto.js";
 
 const router = Router();
 
@@ -496,9 +497,12 @@ export function serializeInquiry(doc, viewerId) {
     brokerRole: ownerDoc ? "Property Owner" : doc.brokerRole || "Property Owner",
     brokerPhoto: ownerDoc?.avatar || doc.brokerPhoto || "",
     ownerPublicKey: ownerDoc?.e2eePublicKey || "",
-    lastMessage: doc.lastMessage,
+    lastMessage: decryptChatAtRest(doc.lastMessage),
     unreadCount: isOwnerView ? doc.unreadByOwner || 0 : doc.unreadByUser || 0,
-    messages: doc.messages || [],
+    messages: (doc.messages || []).map((m) => ({
+      ...(typeof m.toObject === "function" ? m.toObject() : m),
+      text: decryptChatAtRest(m.text),
+    })),
     updatedAt: doc.updatedAt,
     createdAt: doc.createdAt,
   };
@@ -650,12 +654,15 @@ router.post("/inquiries", requireAuth, async (req, res, next) => {
     let inquiry = await Inquiry.findOne({ user: req.userId, propertyId: propertyId.trim() });
 
     if (!inquiry) {
+      const storedText = cleanMessage ? encryptChatAtRest(cleanMessage) : "";
       const initialMessages = cleanMessage
-        ? [{ sender: "user", text: cleanMessage, createdAt: new Date() }]
+        ? [{ sender: "user", text: storedText, createdAt: new Date() }]
         : [
             {
               sender: "broker",
-              text: `Hi! I'm ${resolvedBrokerName}. Feel free to ask anything about ${propertyTitle.trim()}!`,
+              text: encryptChatAtRest(
+                `Hi! I'm ${resolvedBrokerName}. Feel free to ask anything about ${propertyTitle.trim()}!`
+              ),
               createdAt: new Date(),
             },
           ];
@@ -684,8 +691,9 @@ router.post("/inquiries", requireAuth, async (req, res, next) => {
         inquiry.brokerPhoto = resolvedBrokerPhoto;
       }
       if (cleanMessage) {
-        inquiry.messages.push({ sender: "user", text: cleanMessage, createdAt: new Date() });
-        inquiry.lastMessage = cleanMessage;
+        const storedText = encryptChatAtRest(cleanMessage);
+        inquiry.messages.push({ sender: "user", text: storedText, createdAt: new Date() });
+        inquiry.lastMessage = storedText;
         if (inquiry.owner && String(inquiry.owner) !== String(req.userId)) {
           inquiry.unreadByOwner = (inquiry.unreadByOwner || 0) + 1;
         }
@@ -745,6 +753,7 @@ router.post("/chat/messages", requireAuth, async (req, res, next) => {
         ? await Inquiry.findOne({ _id: inquiryId, $or: [{ user: req.userId }, { owner: req.userId }] })
         : await Inquiry.findOne({ user: req.userId, propertyId: propertyId.trim() });
 
+    const storedText = encryptChatAtRest(cleanText);
     if (!inquiry) {
       let propertyDoc = null;
       if (mongoose.Types.ObjectId.isValid(propertyId.trim())) {
@@ -763,9 +772,9 @@ router.post("/chat/messages", requireAuth, async (req, res, next) => {
         brokerName: propertyDoc?.owner?.username || String(brokerName).trim() || "LandHub Advisor",
         brokerRole: propertyDoc?.owner ? "Property Owner" : String(brokerRole).trim() || "Verified Property Advisor",
         brokerPhoto: propertyDoc?.owner?.avatar || String(brokerPhoto).trim(),
-        lastMessage: cleanText,
+        lastMessage: storedText,
         unreadByOwner: ownerId && String(ownerId) !== String(req.userId) ? 1 : 0,
-        messages: [{ sender: "user", text: cleanText, createdAt: new Date() }],
+        messages: [{ sender: "user", text: storedText, createdAt: new Date() }],
       });
     } else {
       if (!inquiry.owner && mongoose.Types.ObjectId.isValid(propertyId.trim())) {
@@ -778,8 +787,8 @@ router.post("/chat/messages", requireAuth, async (req, res, next) => {
         }
       }
       const isOwnerSender = Boolean(inquiry.owner && String(inquiry.owner) === String(req.userId));
-      inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: cleanText, createdAt: new Date() });
-      inquiry.lastMessage = cleanText;
+      inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: storedText, createdAt: new Date() });
+      inquiry.lastMessage = storedText;
       if (isOwnerSender) {
         inquiry.unreadByUser = (inquiry.unreadByUser || 0) + 1;
         inquiry.unreadByOwner = 0;

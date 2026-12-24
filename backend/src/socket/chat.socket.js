@@ -8,6 +8,7 @@ import Property from "../model/property.model.js";
 import User from "../model/user.model.js";
 import { getRedisClient } from "../config/redis.js";
 import { refId, serializeInquiry } from "../routes/property.routes.js";
+import { decryptChatAtRest, encryptChatAtRest } from "../utils/chatCrypto.js";
 import { AUTH_COOKIE_NAME, getCookieValue } from "../utils/cookies.js";
 
 const INQUIRY_META_TTL_SEC = 3600;
@@ -90,7 +91,7 @@ export function emitInquiryUpdate(io, inquiry, senderUser, { notify = false, tex
         typeof (text || inquiry.lastMessage) === "string" &&
         (text || inquiry.lastMessage).startsWith("e2ee:v1:")
           ? "🔒 Encrypted message"
-          : text || inquiry.lastMessage || "New inquiry message",
+          : decryptChatAtRest(text || inquiry.lastMessage) || "New inquiry message",
     });
   }
 }
@@ -201,9 +202,10 @@ export function attachChatSocket(httpServer) {
 
         const cleanPropertyId = propertyId.trim();
         const cleanText = text.trim().slice(0, 2000);
+        const storedText = encryptChatAtRest(cleanText);
         const cleanTitle = String(propertyTitle).trim() || "Property Inquiry";
         const now = new Date();
-        const messageObj = { sender: "user", text: cleanText, createdAt: now };
+        const messageObj = { sender: "user", text: storedText, createdAt: now };
 
         // Fast path: if inquiryId is cached in Redis, emit to recipient immediately before MongoDB write
         const cachedMeta =
@@ -254,8 +256,8 @@ export function attachChatSocket(httpServer) {
               ? { unreadByOwner: 1 }
               : {};
           const setUpdate = isOwnerSender
-            ? { lastMessage: cleanText, unreadByOwner: 0 }
-            : { lastMessage: cleanText, unreadByUser: 0 };
+            ? { lastMessage: storedText, unreadByOwner: 0 }
+            : { lastMessage: storedText, unreadByUser: 0 };
 
           await Inquiry.updateOne(
             { _id: cachedMeta.id },
@@ -295,9 +297,9 @@ export function attachChatSocket(httpServer) {
             brokerName: resolvedBrokerName,
             brokerRole: resolvedBrokerRole,
             brokerPhoto: resolvedBrokerPhoto,
-            lastMessage: cleanText,
+            lastMessage: storedText,
             unreadByOwner: ownerId && String(ownerId) !== String(socket.userId) ? 1 : 0,
-            messages: [{ sender: "user", text: cleanText, createdAt: now }],
+            messages: [{ sender: "user", text: storedText, createdAt: now }],
           });
         } else {
           if (!inquiry.owner && mongoose.Types.ObjectId.isValid(cleanPropertyId)) {
@@ -310,8 +312,8 @@ export function attachChatSocket(httpServer) {
             }
           }
           const isOwnerSender = Boolean(inquiry.owner && refId(inquiry.owner) === String(socket.userId));
-          inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: cleanText, createdAt: now });
-          inquiry.lastMessage = cleanText;
+          inquiry.messages.push({ sender: isOwnerSender ? "broker" : "user", text: storedText, createdAt: now });
+          inquiry.lastMessage = storedText;
           if (isOwnerSender) {
             inquiry.unreadByUser = (inquiry.unreadByUser || 0) + 1;
             inquiry.unreadByOwner = 0;

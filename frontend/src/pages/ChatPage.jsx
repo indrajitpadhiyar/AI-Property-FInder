@@ -240,9 +240,6 @@ export default function ChatPage({
                         <span className={`size-1.5 rounded-full ${socketConnected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                         {socketConnected ? 'Live' : 'Connecting'}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                        🔒 E2E Encrypted
-                      </span>
                     </div>
                     <p className="truncate text-xs text-ink/65">{partner.role}</p>
                     <p className="mt-0.5 truncate text-xs font-semibold text-sky-800">

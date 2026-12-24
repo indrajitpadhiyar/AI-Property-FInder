@@ -55,3 +55,15 @@ test("ECDH P-256 + AES-256-GCM encrypts messages so database ciphertext hides pl
   const attackerResult = await decryptFromPartner(cipherText, attackerPair.privateKey, buyerPubJson);
   assert.equal(attackerResult, "🔒 Encrypted message");
 });
+
+test("Server-side AES-256-GCM fallback encrypts any non-E2EE message before MongoDB storage", async () => {
+  const { encryptChatAtRest, decryptChatAtRest } = await import("../src/utils/chatCrypto.js");
+  const plain = "Hello, is this 3 BHK available?";
+  const stored = encryptChatAtRest(plain);
+  assert.equal(stored.startsWith("enc:v1:"), true);
+  assert.equal(stored.includes("3 BHK"), false);
+  assert.equal(decryptChatAtRest(stored), plain);
+  // Already-E2EE payloads are left untouched
+  const e2ee = "e2ee:v1:abc:def";
+  assert.equal(encryptChatAtRest(e2ee), e2ee);
+});
