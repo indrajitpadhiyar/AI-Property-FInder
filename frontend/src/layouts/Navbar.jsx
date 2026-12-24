@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
+import { LayoutGroup, motion, useReducedMotion } from 'motion/react'
 
 const links = [
   ['home', 'Home'],
@@ -30,8 +30,6 @@ export default function Navbar({
   const activeSearchOpen = isProperties && searchOpen
   const active = path === '/' ? sectionId : path.startsWith('/support') ? 'support' : path.startsWith('/properties') ? 'properties' : null
   const reduced = useReducedMotion()
-  const morph = reduced ? { duration: 0 } : { type: 'spring', stiffness: 280, damping: 30, mass: 0.85 }
-  const fade = reduced ? { duration: 0 } : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
   const shellClass = path === '/account'
     ? 'border-white/90 bg-linear-to-br from-white/65 via-sky-100/30 to-white/40 shadow-[inset_0_2px_2px_#fff,inset_0_-2px_5px_#85b6e536,0_0_0_1px_#648ab51f,0_8px_28px_#1439601a] backdrop-blur-2xl backdrop-saturate-180'
     : 'border-white/60 bg-linear-to-br from-white/65 to-white/35 shadow-[inset_0_1px_2px_#fff9,inset_0_-1px_4px_#fff5,0_8px_30px_#0815221a] backdrop-blur-2xl backdrop-saturate-180'
@@ -75,42 +73,30 @@ export default function Navbar({
   }, [activeSearchOpen])
 
   return (
-    <header ref={searchRef} className="fixed inset-x-0 top-3 z-50 mx-auto flex w-[95%] max-w-5xl items-center gap-1.5 text-ink sm:top-5 sm:gap-2">
-      <LayoutGroup id="navbar-shell">
-        <motion.div
-          layout
-          layoutDependency={activeSearchOpen}
-          transition={morph}
-          className={`relative rounded-full border ${shellClass} ${
-            activeSearchOpen
-              ? 'hidden h-[46px] shrink-0 items-center overflow-hidden px-4 sm:flex sm:h-[58px] sm:px-6'
-              : 'min-w-0 flex-1 p-1 sm:p-2 sm:pl-6'
-          }`}
-        >
-          <div className="flex min-w-0 items-center gap-1">
-            <motion.a
-              layout="position"
-              layoutDependency={activeSearchOpen}
-              transition={morph}
-              href="/#home"
-              aria-label="LANDHUB home"
-              className={`shrink-0 text-xl font-black tracking-[-0.09em] [-webkit-text-stroke:1px] sm:text-2xl ${
-                activeSearchOpen ? 'block' : 'hidden pr-1 sm:block'
-              }`}
-            >
-              LANDHUB
-            </motion.a>
+    <header
+      ref={searchRef}
+      className="fixed inset-x-0 top-3 z-50 mx-auto flex w-[95%] max-w-5xl transform-gpu items-center gap-1.5 text-ink sm:top-5 sm:gap-2"
+    >
+      <div
+        className={`relative rounded-full border transition-[flex-grow,padding,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shellClass} ${
+          activeSearchOpen
+            ? 'hidden h-[46px] shrink-0 items-center overflow-hidden px-4 sm:flex sm:h-[58px] sm:px-6'
+            : 'min-w-0 flex-1 p-1 sm:p-2 sm:pl-6'
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-1">
+          <a
+            href="/#home"
+            aria-label="LANDHUB home"
+            className={`shrink-0 text-xl font-black tracking-[-0.09em] [-webkit-text-stroke:1px] sm:text-2xl ${
+              activeSearchOpen ? 'block' : 'hidden pr-1 sm:block'
+            }`}
+          >
+            LANDHUB
+          </a>
 
-            <AnimatePresence mode="popLayout" initial={false}>
-              {!activeSearchOpen && (
-                <motion.div
-                  key="nav-items"
-                  initial={reduced ? false : { opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={reduced ? undefined : { opacity: 0 }}
-                  transition={fade}
-                  className="flex min-h-9 min-w-0 flex-1 items-center justify-between gap-1 sm:min-h-11"
-                >
+          {!activeSearchOpen && (
+            <div className="flex min-h-9 min-w-0 flex-1 items-center justify-between gap-1 sm:min-h-11">
                 <LayoutGroup id="navbar-pill">
                   <nav aria-label="Main" className="flex min-w-0 items-center justify-between text-[11px] font-medium max-sm:flex-1 sm:mx-auto sm:justify-center sm:gap-1 sm:text-sm">
                     {links.map(([id, label]) => (
@@ -192,87 +178,68 @@ export default function Navbar({
               ) : (
                 <a className="nav-action" href="/login" aria-current={path === '/login' ? 'page' : undefined}>Login</a>
               )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </motion.div>
+            </div>
+          )}
+        </div>
+      </div>
 
-        {isProperties && (
-          <motion.div
-            layout
-            layoutDependency={activeSearchOpen}
-            transition={morph}
-            className={`relative overflow-hidden rounded-full border ${
-              activeSearchOpen
-                ? `flex h-[46px] min-w-0 flex-1 items-center sm:h-[58px] ${shellClass}`
-                : propertyQuery
-                  ? 'flex h-[46px] w-[46px] shrink-0 items-center justify-center border-ink bg-ink text-white shadow-md sm:h-[58px] sm:w-[58px]'
-                  : `flex h-[46px] w-[46px] shrink-0 items-center justify-center ${shellClass} text-ink hover:bg-white/80 sm:h-[58px] sm:w-[58px]`
-            }`}
-          >
-            <AnimatePresence mode="popLayout" initial={false}>
-              {activeSearchOpen ? (
-                <motion.form
-                  key="expanded-search"
-                  initial={reduced ? false : { opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={reduced ? undefined : { opacity: 0 }}
-                  transition={fade}
-                  className="flex h-full w-full items-center gap-2.5 px-4 sm:px-5"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    setSearchOpen(false)
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" className="size-4.5 shrink-0 fill-none stroke-ink/55" strokeWidth="2" aria-hidden="true">
-                    <circle cx="11" cy="11" r="6.5" />
-                    <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-                  </svg>
-                  <input
-                    ref={searchInputRef}
-                    type="search"
-                    value={propertyQuery}
-                    onChange={(event) => onPropertyQueryChange?.(event.target.value)}
-                    placeholder="Search by city, locality, BHK, or title"
-                    aria-label="Search properties"
-                    className="h-full min-w-0 flex-1 bg-transparent text-sm leading-5 text-ink placeholder:text-ink/45 outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setSearchOpen(false)}
-                    aria-label="Close search"
-                    className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/70 transition duration-200 hover:scale-105 hover:bg-white/70 hover:text-ink"
-                  >
-                    ✕
-                  </button>
-                </motion.form>
-              ) : (
-                <motion.button
-                  key="collapsed-search"
-                  type="button"
-                  initial={reduced ? false : { opacity: 0, scale: 0.85 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={reduced ? undefined : { opacity: 0, scale: 0.85 }}
-                  transition={fade}
-                  onClick={() => {
-                    setSearchOpen(true)
-                  }}
-                  aria-label="Search properties"
-                  aria-expanded={activeSearchOpen}
-                  title="Search properties"
-                  className="group flex size-full cursor-pointer items-center justify-center"
-                >
-                  <svg viewBox="0 0 24 24" className="size-5 fill-none stroke-current transition-transform duration-200 group-hover:scale-110" strokeWidth="2" aria-hidden="true">
-                    <circle cx="11" cy="11" r="6.5" />
-                    <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-                  </svg>
-                </motion.button>
-              )}
-            </AnimatePresence>
-          </motion.div>
-        )}
-      </LayoutGroup>
+      {isProperties && (
+        <div
+          className={`relative overflow-hidden rounded-full border transition-[width,flex-grow,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            activeSearchOpen
+              ? `flex h-[46px] min-w-0 flex-1 items-center sm:h-[58px] ${shellClass}`
+              : propertyQuery
+                ? 'flex h-[46px] w-[46px] shrink-0 items-center justify-center border-ink bg-ink text-white shadow-md sm:h-[58px] sm:w-[58px]'
+                : `flex h-[46px] w-[46px] shrink-0 items-center justify-center ${shellClass} text-ink hover:bg-white/80 sm:h-[58px] sm:w-[58px]`
+          }`}
+        >
+          {activeSearchOpen ? (
+            <form
+              className="flex h-full w-full items-center gap-2.5 px-4 sm:px-5"
+              onSubmit={(event) => {
+                event.preventDefault()
+                setSearchOpen(false)
+              }}
+            >
+              <svg viewBox="0 0 24 24" className="size-4.5 shrink-0 fill-none stroke-ink/55" strokeWidth="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+              </svg>
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={propertyQuery}
+                onChange={(event) => onPropertyQueryChange?.(event.target.value)}
+                placeholder="Search by city, locality, BHK, or title"
+                aria-label="Search properties"
+                className="h-full min-w-0 flex-1 bg-transparent text-sm leading-5 text-ink placeholder:text-ink/45 outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setSearchOpen(false)}
+                aria-label="Close search"
+                className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/70 transition duration-200 hover:scale-105 hover:bg-white/70 hover:text-ink"
+              >
+                ✕
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search properties"
+              aria-expanded={activeSearchOpen}
+              title="Search properties"
+              className="group flex size-full cursor-pointer items-center justify-center"
+            >
+              <svg viewBox="0 0 24 24" className="size-5 fill-none stroke-current transition-transform duration-200 group-hover:scale-110" strokeWidth="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
     </header>
   )
 }
