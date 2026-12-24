@@ -79,6 +79,7 @@ export default function Navbar({
       <LayoutGroup id="navbar-shell">
         <motion.div
           layout
+          layoutDependency={activeSearchOpen}
           transition={morph}
           className={`relative rounded-full border ${shellClass} ${
             activeSearchOpen
@@ -89,6 +90,7 @@ export default function Navbar({
           <div className="flex min-w-0 items-center gap-1">
             <motion.a
               layout="position"
+              layoutDependency={activeSearchOpen}
               transition={morph}
               href="/#home"
               aria-label="LANDHUB home"
@@ -199,6 +201,7 @@ export default function Navbar({
         {isProperties && (
           <motion.div
             layout
+            layoutDependency={activeSearchOpen}
             transition={morph}
             className={`relative overflow-hidden rounded-full border ${
               activeSearchOpen
@@ -253,7 +256,6 @@ export default function Navbar({
                   exit={reduced ? undefined : { opacity: 0, scale: 0.85 }}
                   transition={fade}
                   onClick={() => {
-                    setMenuOpen(false)
                     setSearchOpen(true)
                   }}
                   aria-label="Search properties"
