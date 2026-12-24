@@ -29,6 +29,7 @@ const userSchema = new mongoose.Schema(
     phone: { type: String, trim: true, default: "" },
     isPhoneVerified: { type: Boolean, default: false },
     phoneVerifiedAt: { type: Date, default: null },
+    e2eePublicKey: { type: String, default: "" },
     idVerification: { type: idVerificationSchema, default: () => ({}) },
   },
   { timestamps: true }

@@ -99,6 +99,14 @@ export function updateProfile(token, { username }) {
   })
 }
 
+export function uploadE2EEPublicKey(token, publicKey) {
+  return apiRequest('/api/auth/e2ee-key', {
+    method: 'POST',
+    token,
+    body: { publicKey },
+  })
+}
+
 export function changePassword(token, { currentPassword, newPassword }) {
   return apiRequest('/api/auth/change-password', {
     method: 'POST',

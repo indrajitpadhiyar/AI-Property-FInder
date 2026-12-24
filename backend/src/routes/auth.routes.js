@@ -9,6 +9,7 @@ import {
   login,
   logout,
   register,
+  saveE2EEKey,
   submitIdVerification,
   updateMe,
 } from "../controller/auth.controller.js";
@@ -31,6 +32,7 @@ router.post("/logout", logout);
 router.post("/google/exchange", exchangeGoogleCode);
 router.get("/me", requireAuth, getMe);
 router.patch("/me", requireAuth, updateMe);
+router.post("/e2ee-key", requireAuth, saveE2EEKey);
 router.post("/change-password", requireAuth, changePassword);
 router.post("/verify-id", requireAuth, submitIdVerification);
 

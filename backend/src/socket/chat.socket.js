@@ -86,7 +86,11 @@ export function emitInquiryUpdate(io, inquiry, senderUser, { notify = false, tex
       senderPhoto:
         senderUser?.avatar ||
         (isOwnerSender ? serializedForRecipient.brokerPhoto : serializedForRecipient.buyerPhoto),
-      text: text || inquiry.lastMessage || "New inquiry message",
+      text:
+        typeof (text || inquiry.lastMessage) === "string" &&
+        (text || inquiry.lastMessage).startsWith("e2ee:v1:")
+          ? "🔒 Encrypted message"
+          : text || inquiry.lastMessage || "New inquiry message",
     });
   }
 }
@@ -153,8 +157,8 @@ export function attachChatSocket(httpServer) {
         }
         await inquiry.save();
         await inquiry.populate([
-          { path: "user", select: "username avatar" },
-          { path: "owner", select: "username avatar" },
+          { path: "user", select: "username avatar e2eePublicKey" },
+          { path: "owner", select: "username avatar e2eePublicKey" },
         ]);
         io.to(userRoom).emit("chat:inquiry_updated", {
           inquiry: serializeInquiry(inquiry, socket.userId),
@@ -237,7 +241,7 @@ export function attachChatSocket(httpServer) {
               senderPhoto:
                 socket.user?.avatar ||
                 (isOwnerSender ? cachedMeta.brokerPhoto : cachedMeta.buyerPhoto),
-              text: cleanText,
+              text: cleanText.startsWith("e2ee:v1:") ? "🔒 Encrypted message" : cleanText,
             });
           }
 
@@ -319,8 +323,8 @@ export function attachChatSocket(httpServer) {
         }
 
         await inquiry.populate([
-          { path: "user", select: "username avatar" },
-          { path: "owner", select: "username avatar" },
+          { path: "user", select: "username avatar e2eePublicKey" },
+          { path: "owner", select: "username avatar e2eePublicKey" },
         ]);
         await cacheInquiryMeta(inquiry);
 

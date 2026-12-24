@@ -44,6 +44,7 @@ function serializeProperty(doc) {
           name: ownerDoc.username,
           role: "Property Owner",
           photo: ownerDoc.avatar || "",
+          publicKey: ownerDoc.e2eePublicKey || "",
         }
       : undefined,
     model3d: {
@@ -61,7 +62,7 @@ function serializeProperty(doc) {
 router.get("/properties", async (req, res, next) => {
   try {
     const items = await Property.find()
-      .populate("owner", "username avatar")
+      .populate("owner", "username avatar e2eePublicKey")
       .sort({ createdAt: -1 })
       .limit(50);
     return res.json({
@@ -77,7 +78,7 @@ router.get("/properties/:id", async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ message: "Invalid property ID." });
     }
-    const item = await Property.findById(req.params.id).populate("owner", "username avatar");
+    const item = await Property.findById(req.params.id).populate("owner", "username avatar e2eePublicKey");
     if (!item) {
       return res.status(404).json({ message: "Property not found." });
     }
@@ -455,7 +456,7 @@ router.post("/properties", requireAuth, async (req, res, next) => {
         previewPhotos: uploadedPreviews,
       },
     });
-    await created.populate("owner", "username avatar");
+    await created.populate("owner", "username avatar e2eePublicKey");
 
     return res.status(201).json({
       message: "Property published and 3D model generation queued.",
@@ -486,6 +487,7 @@ export function serializeInquiry(doc, viewerId) {
     isOwnerView,
     buyerName: userDoc?.username || doc.buyerName || "Property Seeker",
     buyerPhoto: userDoc?.avatar || doc.buyerPhoto || "",
+    buyerPublicKey: userDoc?.e2eePublicKey || "",
     propertyId: doc.propertyId,
     propertyTitle: doc.propertyTitle,
     propertyLocation: doc.propertyLocation,
@@ -493,6 +495,7 @@ export function serializeInquiry(doc, viewerId) {
     brokerName: ownerDoc?.username || doc.brokerName || "Property Owner",
     brokerRole: ownerDoc ? "Property Owner" : doc.brokerRole || "Property Owner",
     brokerPhoto: ownerDoc?.avatar || doc.brokerPhoto || "",
+    ownerPublicKey: ownerDoc?.e2eePublicKey || "",
     lastMessage: doc.lastMessage,
     unreadCount: isOwnerView ? doc.unreadByOwner || 0 : doc.unreadByUser || 0,
     messages: doc.messages || [],
@@ -512,8 +515,8 @@ router.get("/inquiries", requireAuth, async (req, res, next) => {
         ...(ownedPropIds.length > 0 ? [{ propertyId: { $in: ownedPropIds } }] : []),
       ],
     })
-      .populate("user", "username avatar")
-      .populate("owner", "username avatar")
+      .populate("user", "username avatar e2eePublicKey")
+      .populate("owner", "username avatar e2eePublicKey")
       .sort({ updatedAt: -1 })
       .limit(50);
 
@@ -607,8 +610,8 @@ router.post("/inquiries/:id/read", requireAuth, async (req, res, next) => {
     }
     await inquiry.save();
     await inquiry.populate([
-      { path: "user", select: "username avatar" },
-      { path: "owner", select: "username avatar" },
+      { path: "user", select: "username avatar e2eePublicKey" },
+      { path: "owner", select: "username avatar e2eePublicKey" },
     ]);
     cacheInquiryMeta(inquiry);
     return res.json({ inquiry: serializeInquiry(inquiry, req.userId) });
@@ -788,8 +791,8 @@ router.post("/chat/messages", requireAuth, async (req, res, next) => {
     }
 
     await inquiry.populate([
-      { path: "user", select: "username avatar" },
-      { path: "owner", select: "username avatar" },
+      { path: "user", select: "username avatar e2eePublicKey" },
+      { path: "owner", select: "username avatar e2eePublicKey" },
     ]);
     cacheInquiryMeta(inquiry);
 

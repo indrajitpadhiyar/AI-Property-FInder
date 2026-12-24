@@ -253,7 +253,6 @@ export default function Navbar({
                   exit={reduced ? undefined : { opacity: 0, scale: 0.85 }}
                   transition={fade}
                   onClick={() => {
-                    setMenuOpen(false)
                     setSearchOpen(true)
                   }}
                   aria-label="Search properties"

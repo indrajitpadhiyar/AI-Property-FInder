@@ -24,6 +24,7 @@ export function publicUser(user) {
     phone: user.phone || "",
     isPhoneVerified: Boolean(user.isPhoneVerified),
     phoneVerifiedAt: user.phoneVerifiedAt || null,
+    e2eePublicKey: user.e2eePublicKey || "",
     idVerification: {
       idType: user.idVerification?.idType || "",
       idNumberLast4: user.idVerification?.idNumberLast4 || "",
@@ -132,6 +133,25 @@ export async function updateMe(req, res) {
   req.user.username = username.trim();
   await req.user.save();
   res.json({ user: publicUser(req.user) });
+}
+
+export async function saveE2EEKey(req, res) {
+  const rawKey = req.body?.publicKey;
+  if (typeof rawKey !== "string" || !rawKey.trim() || rawKey.length > 1024) {
+    return res.status(400).json({ message: "Valid E2EE public key is required." });
+  }
+  try {
+    const parsed = JSON.parse(rawKey);
+    if (parsed?.kty !== "EC" || parsed?.crv !== "P-256" || !parsed?.x || !parsed?.y) {
+      return res.status(400).json({ message: "Unsupported E2EE public key format." });
+    }
+    const clean = JSON.stringify({ kty: "EC", crv: "P-256", x: parsed.x, y: parsed.y, ext: true });
+    req.user.e2eePublicKey = clean;
+    await req.user.save();
+    return res.json({ user: publicUser(req.user) });
+  } catch {
+    return res.status(400).json({ message: "Invalid E2EE public key JSON." });
+  }
 }
 
 export async function changePassword(req, res) {

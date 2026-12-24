@@ -31,7 +31,15 @@ import {
   logoutSession,
   sendChatMessage,
   setStoredToken,
+  uploadE2EEPublicKey,
 } from './lib/auth'
+import {
+  decryptFromPartner,
+  decryptInquiryThread,
+  encryptForPartner,
+  ensureUserE2EEKeys,
+  getPartnerPublicKey,
+} from './lib/e2ee'
 import { createChatSocket } from './lib/socket'
 
 const introKey = 'landhub.introShown'
@@ -85,6 +93,11 @@ export default function App() {
   const [typingPropertyId, setTypingPropertyId] = useState('')
   const [chatNotification, setChatNotification] = useState(null)
   const socketRef = useRef(null)
+  const e2eeRef = useRef(null)
+  const inquiriesRef = useRef(inquiries)
+  useEffect(() => {
+    inquiriesRef.current = inquiries
+  }, [inquiries])
 
   const navigate = useCallback((url) => {
     window.history.pushState(null, '', url)
@@ -139,10 +152,11 @@ export default function App() {
         brokerRole: broker.role,
         brokerPhoto: broker.photo,
       })
-        .then((data) => {
+        .then(async (data) => {
           if (!data?.inquiry) return
+          const decrypted = await decryptInquiryThread(data.inquiry, e2eeRef.current?.privateKey)
           setInquiries((prev) => {
-            const next = mergeInquiryThread(prev, data.inquiry)
+            const next = mergeInquiryThread(prev, decrypted)
             writeStoredList(inquiriesKey, next)
             return next
           })
@@ -160,7 +174,17 @@ export default function App() {
         return
       }
       const nowIso = new Date().toISOString()
-      const outgoingPayload = { ...payload, senderId: session.user.id }
+      const currentThread = inquiriesRef.current.find((item) =>
+        payload.inquiryId ? item.id === payload.inquiryId : item.propertyId === payload.propertyId
+      )
+      const targetProp = properties.find((p) => p.id === payload.propertyId)
+      const partnerPublicKey = getPartnerPublicKey(currentThread) || targetProp?.broker?.publicKey || ''
+      const encryptedText =
+        e2eeRef.current?.privateKey && partnerPublicKey
+          ? await encryptForPartner(payload.text, e2eeRef.current.privateKey, partnerPublicKey)
+          : payload.text
+
+      const outgoingPayload = { ...payload, text: encryptedText, senderId: session.user.id }
       setInquiries((prev) =>
         prev.map((item) => {
           const matches = payload.inquiryId
@@ -178,10 +202,11 @@ export default function App() {
       )
       const socket = socketRef.current
       if (socket?.connected) {
-        socket.emit('chat:send', outgoingPayload, (res) => {
+        socket.emit('chat:send', outgoingPayload, async (res) => {
           if (res?.ok && res.inquiry) {
+            const decrypted = await decryptInquiryThread(res.inquiry, e2eeRef.current?.privateKey)
             setInquiries((prev) => {
-              const next = mergeInquiryThread(prev, res.inquiry)
+              const next = mergeInquiryThread(prev, decrypted)
               writeStoredList(inquiriesKey, next)
               return next
             })
@@ -193,10 +218,11 @@ export default function App() {
           }
           if (res && !res.ok) {
             sendChatMessage(session.token, outgoingPayload)
-              .then((data) => {
+              .then(async (data) => {
                 if (!data?.inquiry) return
+                const decrypted = await decryptInquiryThread(data.inquiry, e2eeRef.current?.privateKey)
                 setInquiries((prev) => {
-                  const next = mergeInquiryThread(prev, data.inquiry)
+                  const next = mergeInquiryThread(prev, decrypted)
                   writeStoredList(inquiriesKey, next)
                   return next
                 })
@@ -209,14 +235,15 @@ export default function App() {
 
       const data = await sendChatMessage(session.token, outgoingPayload)
       if (data?.inquiry) {
+        const decrypted = await decryptInquiryThread(data.inquiry, e2eeRef.current?.privateKey)
         setInquiries((prev) => {
-          const next = mergeInquiryThread(prev, data.inquiry)
+          const next = mergeInquiryThread(prev, decrypted)
           writeStoredList(inquiriesKey, next)
           return next
         })
       }
     },
-    [navigate, session]
+    [navigate, properties, session]
   )
 
   const handleDeleteInquiry = useCallback(
@@ -394,6 +421,34 @@ export default function App() {
   }, [session, path])
 
   useEffect(() => {
+    if (!session?.user?.id) {
+      e2eeRef.current = null
+      return undefined
+    }
+    let cancelled = false
+    ensureUserE2EEKeys(session.user.id, session.user.e2eePublicKey, (publicKey) =>
+      uploadE2EEPublicKey(session.token, publicKey)
+    )
+      .then(async (keys) => {
+        if (cancelled || !keys) return
+        e2eeRef.current = keys
+        if (inquiriesRef.current.length > 0) {
+          const decryptedList = await Promise.all(
+            inquiriesRef.current.map((item) => decryptInquiryThread(item, keys.privateKey))
+          )
+          if (!cancelled) {
+            setInquiries(decryptedList)
+            writeStoredList(inquiriesKey, decryptedList)
+          }
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [session?.user?.id, session?.user?.e2eePublicKey, session?.token])
+
+  useEffect(() => {
     if (!session?.user) {
       socketRef.current?.disconnect()
       socketRef.current = null
@@ -405,37 +460,52 @@ export default function App() {
     socket.on('connect', () => {
       setSocketConnected(true)
       fetchInquiries(session.token)
-        .then((data) => {
+        .then(async (data) => {
           if (Array.isArray(data?.inquiries)) {
-            setInquiries(data.inquiries)
-            writeStoredList(inquiriesKey, data.inquiries)
+            const decrypted = await Promise.all(
+              data.inquiries.map((item) => decryptInquiryThread(item, e2eeRef.current?.privateKey))
+            )
+            setInquiries(decrypted)
+            writeStoredList(inquiriesKey, decrypted)
           }
         })
         .catch(() => {})
     })
     socket.on('disconnect', () => setSocketConnected(false))
-    socket.on('chat:instant_message', (payload) => {
+    socket.on('chat:instant_message', async (payload) => {
       if (!payload?.inquiryId || !payload?.message) return
       if (payload.senderId && payload.senderId === session?.user?.id) return
+      const existing = inquiriesRef.current.find((item) => item.id === payload.inquiryId)
+      if (!existing) {
+        fetchInquiries(session.token)
+          .then(async (data) => {
+            if (Array.isArray(data?.inquiries)) {
+              const decrypted = await Promise.all(
+                data.inquiries.map((item) => decryptInquiryThread(item, e2eeRef.current?.privateKey))
+              )
+              setInquiries(decrypted)
+              writeStoredList(inquiriesKey, decrypted)
+            }
+          })
+          .catch(() => {})
+        return
+      }
+      const partnerPub = getPartnerPublicKey(existing)
+      const decryptedText = await decryptFromPartner(
+        payload.message.text,
+        e2eeRef.current?.privateKey,
+        partnerPub
+      )
+      const decryptedMsg = { ...payload.message, text: decryptedText }
       setInquiries((prev) => {
         const idx = prev.findIndex((item) => item.id === payload.inquiryId)
-        if (idx === -1) {
-          fetchInquiries(session.token)
-            .then((data) => {
-              if (Array.isArray(data?.inquiries)) {
-                setInquiries(data.inquiries)
-                writeStoredList(inquiriesKey, data.inquiries)
-              }
-            })
-            .catch(() => {})
-          return prev
-        }
+        if (idx === -1) return prev
         const target = prev[idx]
         const updated = {
           ...target,
-          lastMessage: payload.message.text,
+          lastMessage: decryptedText,
           unreadCount: (target.unreadCount || 0) + 1,
-          messages: [...(target.messages || []), payload.message],
+          messages: [...(target.messages || []), decryptedMsg],
         }
         const next = [updated, ...prev.filter((_, i) => i !== idx)]
         writeStoredList(inquiriesKey, next)
@@ -450,10 +520,11 @@ export default function App() {
         return next
       })
     })
-    socket.on('chat:inquiry_updated', (data) => {
+    socket.on('chat:inquiry_updated', async (data) => {
       if (!data?.inquiry) return
+      const decrypted = await decryptInquiryThread(data.inquiry, e2eeRef.current?.privateKey)
       setInquiries((prev) => {
-        const next = mergeInquiryThread(prev, data.inquiry)
+        const next = mergeInquiryThread(prev, decrypted)
         writeStoredList(inquiriesKey, next)
         return next
       })
@@ -504,10 +575,15 @@ export default function App() {
     if (!session?.user) return
     let cancelled = false
     fetchInquiries(session.token)
-      .then((data) => {
+      .then(async (data) => {
         if (!cancelled && Array.isArray(data?.inquiries)) {
-          setInquiries(data.inquiries)
-          writeStoredList(inquiriesKey, data.inquiries)
+          const decrypted = await Promise.all(
+            data.inquiries.map((item) => decryptInquiryThread(item, e2eeRef.current?.privateKey))
+          )
+          if (!cancelled) {
+            setInquiries(decrypted)
+            writeStoredList(inquiriesKey, decrypted)
+          }
         }
       })
       .catch(() => {})
