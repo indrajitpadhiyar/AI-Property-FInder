@@ -131,14 +131,14 @@ export default function PropertyDetail({
 
   if (loading) {
     return (
-      <main className="min-h-dvh bg-linear-to-b from-sky-100 via-sky-50 to-white px-[5%] pt-32 pb-20 text-ink">
+      <main className="min-h-dvh w-full overflow-x-clip bg-linear-to-b from-sky-100 via-sky-50 to-white px-3.5 pt-24 pb-16 text-ink sm:px-6 sm:pt-28 lg:px-8 lg:pt-32 xl:px-10">
         <title>Loading Property | LANDHUB</title>
-        <div className="mx-auto max-w-6xl animate-pulse space-y-6">
-          <div className="h-8 w-48 rounded-full bg-white/80" />
-          <div className="h-[420px] rounded-3xl bg-white/80" />
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="h-56 rounded-3xl bg-white/80 lg:col-span-2" />
-            <div className="h-56 rounded-3xl bg-white/80" />
+        <div className="mx-auto w-full max-w-[1440px] animate-pulse space-y-5 sm:space-y-6 2xl:max-w-[1600px]">
+          <div className="h-8 w-48 max-w-full rounded-full bg-white/80" />
+          <div className="aspect-[4/3] max-h-[70dvh] min-h-[220px] w-full rounded-2xl bg-white/80 sm:aspect-[16/9] sm:rounded-3xl lg:aspect-[21/9]" />
+          <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12">
+            <div className="h-56 rounded-2xl bg-white/80 sm:rounded-3xl lg:col-span-8" />
+            <div className="h-56 rounded-2xl bg-white/80 sm:rounded-3xl lg:col-span-4" />
           </div>
         </div>
       </main>
@@ -147,9 +147,9 @@ export default function PropertyDetail({
 
   if (error || !property) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-linear-to-b from-sky-100 via-sky-50 to-white px-[5%] pt-28 pb-20 text-ink">
+      <main className="flex min-h-dvh w-full items-center justify-center overflow-x-clip bg-linear-to-b from-sky-100 via-sky-50 to-white px-4 pt-24 pb-16 text-ink sm:px-6">
         <title>Property Not Found | LANDHUB</title>
-        <div className="max-w-md rounded-3xl bg-white p-8 text-center shadow-xl">
+        <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-xl sm:rounded-3xl sm:p-8">
           <h1 className="text-2xl font-bold">Property not found</h1>
           <p className="mt-2 text-sm text-ink/70">
             {error || 'This listing may have been removed or the link is invalid.'}
@@ -185,31 +185,31 @@ export default function PropertyDetail({
   }
 
   return (
-    <main className="min-h-dvh bg-linear-to-b from-sky-100 via-sky-50 to-white px-[5%] pt-28 pb-20 text-ink sm:pt-36">
+    <main className="min-h-dvh w-full overflow-x-clip bg-linear-to-b from-sky-100 via-sky-50 to-white px-3.5 pt-24 pb-16 text-ink sm:px-6 sm:pt-28 lg:px-8 lg:pt-32 lg:pb-20 xl:px-10">
       <title>{`${property.title} | LANDHUB`}</title>
 
-      <div className="mx-auto max-w-6xl">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+      <div className="mx-auto w-full max-w-[1440px] 2xl:max-w-[1600px]">
+        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+          <div className="min-w-0 flex-1">
             <a
               href="/properties"
               className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-sky-900/70 uppercase hover:text-ink"
             >
               ← All Properties
             </a>
-            <h1 className="mt-2 text-[clamp(2rem,4.5vw,3.5rem)] leading-tight font-bold tracking-tight">
+            <h1 className="mt-2 break-words text-[clamp(1.5rem,3.6vw,3rem)] leading-[1.12] font-bold tracking-tight">
               {property.title}
             </h1>
-            <p className="mt-1 text-sm font-medium text-ink/70">
+            <p className="mt-1.5 break-words text-xs font-medium text-ink/70 sm:text-sm">
               {property.location} • {property.category}
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             {isLoggedIn && (
               <button
                 type="button"
                 onClick={() => onToggleSave?.(property.id)}
-                className={`cursor-pointer rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                className={`cursor-pointer rounded-full border px-4 py-2 text-xs font-semibold whitespace-nowrap transition sm:py-2.5 ${
                   isSaved
                     ? 'border-rose-200 bg-rose-50 text-rose-700'
                     : 'border-ink/15 bg-white text-ink hover:bg-sky-50'
@@ -221,7 +221,7 @@ export default function PropertyDetail({
             {isLoggedIn && property.ownerId === session.user.id ? (
               <a
                 href="/account?tab=inquiries"
-                className="rounded-full bg-sky-100 px-5 py-2.5 text-xs font-semibold text-sky-900 hover:bg-sky-200"
+                className="rounded-full bg-sky-100 px-4 py-2 text-xs font-semibold whitespace-nowrap text-sky-900 hover:bg-sky-200 sm:px-5 sm:py-2.5"
               >
                 View Buyer Inquiries
               </a>
@@ -229,7 +229,7 @@ export default function PropertyDetail({
               <button
                 type="button"
                 onClick={handleChatClick}
-                className="cursor-pointer rounded-full bg-[#1d6ef5] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+                className="cursor-pointer rounded-full bg-[#1d6ef5] px-4 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-sm hover:bg-blue-700 sm:px-5 sm:py-2.5"
               >
                 Chat with Owner ↗
               </button>
@@ -238,13 +238,13 @@ export default function PropertyDetail({
         </div>
 
         {/* Media / 3D Viewer Card */}
-        <section className="mt-7 overflow-hidden rounded-3xl border border-white bg-white p-4 shadow-xl shadow-sky-950/5 sm:p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-full bg-slate-100 p-1">
+        <section className="mt-5 overflow-hidden rounded-2xl border border-white bg-white p-3 shadow-xl shadow-sky-950/5 sm:mt-7 sm:rounded-3xl sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 sm:mb-4 sm:gap-3">
+            <div className="inline-flex max-w-full flex-wrap rounded-full bg-slate-100 p-1">
               <button
                 type="button"
                 onClick={() => setViewMode('photos')}
-                className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition sm:px-4 ${
                   viewMode === 'photos' ? 'bg-white text-ink shadow-xs' : 'text-ink/65 hover:text-ink'
                 }`}
               >
@@ -253,7 +253,7 @@ export default function PropertyDetail({
               <button
                 type="button"
                 onClick={() => setViewMode('3d')}
-                className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition sm:px-4 ${
                   viewMode === '3d' ? 'bg-white text-ink shadow-xs' : 'text-ink/65 hover:text-ink'
                 }`}
               >
@@ -261,7 +261,7 @@ export default function PropertyDetail({
               </button>
             </div>
             {property.model3d?.enabled && (
-              <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-900">
+              <span className="rounded-full bg-sky-50 px-3 py-1 text-[11px] font-semibold text-sky-900 sm:text-xs">
                 3D Model Status: {property.model3d.status === 'queued' ? 'Ready / Queued' : 'Processing'}
               </span>
             )}
@@ -269,7 +269,7 @@ export default function PropertyDetail({
 
           {viewMode === 'photos' ? (
             <>
-              <div className="relative h-[300px] overflow-hidden rounded-2xl bg-slate-100 sm:h-[460px]">
+              <div className="relative aspect-[4/3] max-h-[70dvh] min-h-[220px] w-full overflow-hidden rounded-xl bg-slate-100 sm:aspect-[16/9] sm:rounded-2xl lg:aspect-[21/9]">
                 {currentPhoto ? (
                   <img
                     src={currentPhoto}
@@ -282,20 +282,20 @@ export default function PropertyDetail({
                   </div>
                 )}
                 {photos.length > 0 && (
-                  <span className="absolute right-4 bottom-4 rounded-full bg-black/70 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs">
+                  <span className="absolute right-3 bottom-3 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs sm:right-4 sm:bottom-4 sm:px-3 sm:text-xs">
                     {activePhoto + 1} / {photos.length}
                   </span>
                 )}
               </div>
 
               {photos.length > 1 && (
-                <div className="mt-3 grid grid-cols-4 gap-2.5 sm:grid-cols-6">
+                <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2 sm:grid-cols-[repeat(auto-fill,minmax(88px,1fr))] sm:gap-2.5">
                   {photos.map((src, index) => (
                     <button
                       key={`${src}-${index}`}
                       type="button"
                       onClick={() => setActivePhoto(index)}
-                      className={`h-20 cursor-pointer overflow-hidden rounded-xl border-2 transition ${
+                      className={`aspect-[4/3] w-full cursor-pointer overflow-hidden rounded-lg border-2 transition sm:rounded-xl ${
                         activePhoto === index ? 'border-[#1d6ef5]' : 'border-transparent opacity-75 hover:opacity-100'
                       }`}
                     >
@@ -306,19 +306,19 @@ export default function PropertyDetail({
               )}
             </>
           ) : (
-            <div className="rounded-2xl bg-slate-950 p-6 text-white">
+            <div className="rounded-xl bg-slate-950 p-4 text-white sm:rounded-2xl sm:p-6">
               <p className="text-xs font-semibold tracking-wider text-sky-300 uppercase">
                 Multi-Angle 3D Capture
               </p>
-              <p className="mt-1 text-sm text-white/75">
+              <p className="mt-1 text-xs text-white/75 sm:text-sm">
                 Preset: {property.model3d?.capturePreset?.replace('_', ' ') || 'Full tour'} •{' '}
                 {photos.length} captured frames
               </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="mt-4 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {photos.map((src, index) => (
                   <div key={`3d-${index}`} className="overflow-hidden rounded-xl border border-white/10 bg-white/5">
-                    <img src={src} alt={`Angle ${index + 1}`} className="h-36 w-full object-cover" />
-                    <p className="px-3 py-2 text-xs text-white/80">
+                    <img src={src} alt={`Angle ${index + 1}`} className="aspect-[4/3] w-full object-cover" />
+                    <p className="truncate px-3 py-2 text-xs text-white/80">
                       {property.model3d?.angles?.[index] || `Angle ${index + 1}`}
                     </p>
                   </div>
@@ -329,39 +329,39 @@ export default function PropertyDetail({
         </section>
 
         {/* Details & Contact Grid */}
-        <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
-            <section className="rounded-3xl border border-white bg-white p-6 shadow-lg shadow-sky-950/5 sm:p-7">
-              <h2 className="text-xl font-bold tracking-tight">At a glance</h2>
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-2xl bg-sky-50/70 p-4">
-                  <p className="text-lg font-bold">{property.beds}</p>
-                  <p className="text-xs text-ink/60">Configuration</p>
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 sm:mt-6 sm:gap-6 lg:grid-cols-12">
+          <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-8">
+            <section className="rounded-2xl border border-white bg-white p-4 shadow-lg shadow-sky-950/5 sm:rounded-3xl sm:p-6 lg:p-7">
+              <h2 className="text-lg font-bold tracking-tight sm:text-xl">At a glance</h2>
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-3 xl:grid-cols-4">
+                <div className="min-w-0 rounded-xl bg-sky-50/70 p-3 sm:rounded-2xl sm:p-4">
+                  <p className="break-words text-sm font-bold sm:text-base lg:text-lg">{property.beds}</p>
+                  <p className="text-[11px] text-ink/60 sm:text-xs">Configuration</p>
                 </div>
-                <div className="rounded-2xl bg-sky-50/70 p-4">
-                  <p className="text-lg font-bold">{formatAreaSqFt(property.area)}</p>
-                  <p className="text-xs text-ink/60">Area</p>
+                <div className="min-w-0 rounded-xl bg-sky-50/70 p-3 sm:rounded-2xl sm:p-4">
+                  <p className="break-words text-sm font-bold sm:text-base lg:text-lg">{formatAreaSqFt(property.area)}</p>
+                  <p className="text-[11px] text-ink/60 sm:text-xs">Area</p>
                 </div>
-                <div className="rounded-2xl bg-sky-50/70 p-4">
-                  <p className="text-lg font-bold">{property.furnishing}</p>
-                  <p className="text-xs text-ink/60">Furnishing</p>
+                <div className="min-w-0 rounded-xl bg-sky-50/70 p-3 sm:rounded-2xl sm:p-4">
+                  <p className="break-words text-sm font-bold sm:text-base lg:text-lg">{property.furnishing}</p>
+                  <p className="text-[11px] text-ink/60 sm:text-xs">Furnishing</p>
                 </div>
-                <div className="rounded-2xl bg-sky-50/70 p-4">
-                  <p className="text-lg font-bold">{property.city}</p>
-                  <p className="text-xs text-ink/60">City</p>
+                <div className="min-w-0 rounded-xl bg-sky-50/70 p-3 sm:rounded-2xl sm:p-4">
+                  <p className="break-words text-sm font-bold sm:text-base lg:text-lg">{property.city}</p>
+                  <p className="text-[11px] text-ink/60 sm:text-xs">City</p>
                 </div>
               </div>
             </section>
 
-            <section className="rounded-3xl border border-white bg-white p-6 shadow-lg shadow-sky-950/5 sm:p-7">
-              <h2 className="text-xl font-bold tracking-tight">About this property</h2>
-              <p className="mt-3 text-sm leading-relaxed text-ink/80">{property.description}</p>
+            <section className="rounded-2xl border border-white bg-white p-4 shadow-lg shadow-sky-950/5 sm:rounded-3xl sm:p-6 lg:p-7">
+              <h2 className="text-lg font-bold tracking-tight sm:text-xl">About this property</h2>
+              <p className="mt-2.5 break-words text-sm leading-relaxed text-ink/80 sm:mt-3">{property.description}</p>
               {property.highlights?.length > 0 && (
-                <div className="mt-5 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-2 sm:mt-5">
                   {property.highlights.map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-full bg-sky-50 px-3.5 py-1.5 text-xs font-semibold text-sky-900"
+                      className="rounded-full bg-sky-50 px-3 py-1 text-[11px] font-semibold text-sky-900 sm:px-3.5 sm:py-1.5 sm:text-xs"
                     >
                       ✓ {tag}
                     </span>
@@ -371,11 +371,11 @@ export default function PropertyDetail({
             </section>
 
             {/* Location & Map Section */}
-            <section className="rounded-3xl border border-white bg-white p-6 shadow-lg shadow-sky-950/5 sm:p-7">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-bold tracking-tight">Property Location</h2>
-                  <p className="mt-1 text-sm text-ink/70">
+            <section className="rounded-2xl border border-white bg-white p-4 shadow-lg shadow-sky-950/5 sm:rounded-3xl sm:p-6 lg:p-7">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold tracking-tight sm:text-xl">Property Location</h2>
+                  <p className="mt-1 break-words text-xs text-ink/70 sm:text-sm">
                     {property.coordinates?.formattedAddress || `${property.location} (${property.city})`}
                   </p>
                 </div>
@@ -392,7 +392,7 @@ export default function PropertyDetail({
                   }
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-semibold text-[#1d6ef5] hover:bg-sky-100"
+                  className="w-fit rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-semibold whitespace-nowrap text-[#1d6ef5] hover:bg-sky-100"
                 >
                   Open in Google Maps ↗
                 </a>
@@ -400,7 +400,7 @@ export default function PropertyDetail({
 
               {(property.coordinates || nearby.coordinates)?.lat != null &&
               (property.coordinates || nearby.coordinates)?.lng != null ? (
-                <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
+                <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 sm:rounded-2xl">
                   <iframe
                     title={`Map for ${property.title}`}
                     src={`https://www.openstreetmap.org/export/embed.html?bbox=${
@@ -410,49 +410,49 @@ export default function PropertyDetail({
                     }%2C${(property.coordinates || nearby.coordinates).lat + 0.008}&layer=mapnik&marker=${
                       (property.coordinates || nearby.coordinates).lat
                     }%2C${(property.coordinates || nearby.coordinates).lng}`}
-                    className="h-64 w-full border-0"
+                    className="aspect-[16/10] max-h-[460px] min-h-[220px] w-full border-0 sm:aspect-[16/9]"
                     loading="lazy"
                   />
                 </div>
               ) : (
-                <div className="mt-4 rounded-2xl border border-slate-200/80 bg-sky-50/40 px-4 py-3 text-xs text-ink/65">
+                <div className="mt-4 rounded-xl border border-slate-200/80 bg-sky-50/40 px-4 py-3 text-xs text-ink/65 sm:rounded-2xl">
                   Click &ldquo;Open in Google Maps ↗&rdquo; to view {property.location}.
                 </div>
               )}
             </section>
           </div>
 
-          <div className="space-y-5">
-            <aside className="rounded-3xl border border-white bg-white p-6 shadow-lg shadow-sky-950/5 sm:p-7">
+          <div className="min-w-0 space-y-5 lg:sticky lg:top-24 lg:col-span-4">
+            <aside className="rounded-2xl border border-white bg-white p-4 shadow-lg shadow-sky-950/5 sm:rounded-3xl sm:p-6 lg:p-7">
               <p className="text-xs font-semibold tracking-wider text-ink/50 uppercase">List Price</p>
-              <p className="mt-1 text-3xl font-bold tracking-tight">
+              <p className="mt-1 break-words text-[clamp(1.625rem,2.6vw,2.25rem)] leading-tight font-bold tracking-tight">
                 {formatIndianPrice(property.priceValue || property.priceLabel, property.category)}
               </p>
 
-              <div className="mt-5 flex items-center gap-3 rounded-2xl bg-sky-50/70 p-3.5">
+              <div className="mt-4 flex items-center gap-3 rounded-xl bg-sky-50/70 p-3 sm:mt-5 sm:rounded-2xl sm:p-3.5">
                 <img
                   src={broker.photo || defaultBroker.photo}
                   alt={broker.name}
                   referrerPolicy="no-referrer"
-                  className="size-11 shrink-0 rounded-full object-cover"
+                  className="size-10 shrink-0 rounded-full object-cover sm:size-11"
                 />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{broker.name}</p>
                   <p className="truncate text-xs text-ink/65">{broker.role}</p>
                 </div>
               </div>
 
-              <div className="mt-5 space-y-2.5">
+              <div className="mt-4 space-y-2.5 sm:mt-5">
                 <button
                   type="button"
                   onClick={handleChatClick}
-                  className="w-full cursor-pointer rounded-full bg-[#1d6ef5] px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+                  className="w-full cursor-pointer rounded-full bg-[#1d6ef5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 sm:py-3"
                 >
                   Message / Inquire Now
                 </button>
                 <a
                   href="/properties"
-                  className="block w-full rounded-full border border-ink/15 px-5 py-3 text-center text-sm font-semibold text-ink hover:bg-slate-50"
+                  className="block w-full rounded-full border border-ink/15 px-5 py-2.5 text-center text-sm font-semibold text-ink hover:bg-slate-50 sm:py-3"
                 >
                   Browse More Properties
                 </a>
@@ -467,13 +467,13 @@ export default function PropertyDetail({
               </div>
 
               {nearby.loading ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                   {[1, 2, 3, 4].map((idx) => (
                     <div key={idx} className="h-24 animate-pulse rounded-2xl bg-white/80" />
                   ))}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                   {Object.entries(nearbyCategoryMeta).map(([key, meta]) => {
                     const items = nearby.places.filter((p) => p.category === key)
                     if (items.length === 0 && !['highway', 'school', 'college', 'mall'].includes(key)) {
@@ -482,15 +482,15 @@ export default function PropertyDetail({
                     return (
                       <div
                         key={key}
-                        className="flex flex-col justify-between rounded-2xl border border-white bg-white p-4 shadow-md shadow-sky-950/5 transition hover:-translate-y-0.5 hover:shadow-lg"
+                        className="flex min-w-0 flex-col justify-between rounded-2xl border border-white bg-white p-3.5 shadow-md shadow-sky-950/5 transition hover:-translate-y-0.5 hover:shadow-lg sm:p-4"
                       >
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
                           <span
                             className={`flex size-9 shrink-0 items-center justify-center rounded-xl border ${meta.iconBg}`}
                           >
                             <NearbyIcon category={key} />
                           </span>
-                          <h3 className="text-xs font-bold tracking-wide text-slate-900 uppercase">
+                          <h3 className="truncate text-xs font-bold tracking-wide text-slate-900 uppercase">
                             {meta.label}
                           </h3>
                         </div>
@@ -500,9 +500,9 @@ export default function PropertyDetail({
                             {items.slice(0, 2).map((place, idx) => (
                               <div
                                 key={`${place.name}-${idx}`}
-                                className="flex items-center justify-between gap-2 text-xs"
+                                className="flex min-w-0 items-center justify-between gap-2 text-xs"
                               >
-                                <span className="truncate font-medium text-slate-700" title={place.name}>
+                                <span className="min-w-0 truncate font-medium text-slate-700" title={place.name}>
                                   {place.name}
                                 </span>
                                 <span className="shrink-0 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-[#1d6ef5]">
